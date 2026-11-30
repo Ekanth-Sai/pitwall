@@ -173,7 +173,7 @@ Planned is the sum of the sprint's estimates. Actual is filled in at the Sunday 
 | W1 (Nov 2–8) | 11 h | ~15 h (rough) | P0.7e–g, P0.8, P0.9, P0.10 (v0.1.0), P1.1, P1.2: 36 h of estimates | goal met on day 1; pulled in all of W2 and W3; Phase 0 shipped 11 days early |
 | W2 (Nov 9–15) | 12 h | 7.3 h (logged) | P1.3 (#177); P1.4a committed, P1.4b started | W2's own steps already done; pulled in P1.3 (6 h) and P1.4 (6 h) from W4; review held a day late (Nov 16) |
 | W3 (Nov 16–22) | 13 h | 3.1 h (logged) | P1.4 (#182), closing #19 and #178–#180; P1.5a committed | every step due by W4 merged, about 2 weeks early; P1.6 not started; review held a day late (Nov 23) |
-| W4 (Nov 23–29) | 7 h (9 h with stretch) | 7.2 h (logged) | P1.5 (#189), closing #20; P1.6 (#194), closing #21 and its sub-issues | goal met by Nov 24; stretch not started; first review held on the Sunday since W1 |
+| W4 (Nov 23–29) | 7 h (9 h with stretch) | 7.2 h (logged) | P1.5 (#189), closing #20; P1.6 (#194), closing #21 and its sub-issues | goal met by Nov 24; stretch not started; review held a day late (Nov 30) |
 | W5 (Nov 30 – Dec 6) | 8 h (11 h with stretch) | | | P1.7 (4 h); pull in P1.8 open-source readiness (4 h, MIT) from W6; stretch: P1.9 deploy (3 h, now Vercel) from W6 |
 
 ### Retros
@@ -220,7 +220,7 @@ Planned is the sum of the sprint's estimates. Actual is filled in at the Sunday 
   Claude's drafting, and smaller estimates would make plans emptier, not truer. Checked again at the
   Phase 1 review (Dec 13).
 
-**W4** (Nov 29)
+**W4** (Nov 30, a day late)
 - **Keep:** `/code-review high` before the PR: it found a parked car drifting on the curve and a
   2461 km/h teleport in car 3's data, which became the speed and still rules in `CarTrack`.
   Mutation testing, which killed four surviving mutants (the 400/401 km/h edge among them). Asking

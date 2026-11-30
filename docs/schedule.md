@@ -173,7 +173,8 @@ Planned is the sum of the sprint's estimates. Actual is filled in at the Sunday 
 | W1 (Nov 2–8) | 11 h | ~15 h (rough) | P0.7e–g, P0.8, P0.9, P0.10 (v0.1.0), P1.1, P1.2: 36 h of estimates | goal met on day 1; pulled in all of W2 and W3; Phase 0 shipped 11 days early |
 | W2 (Nov 9–15) | 12 h | 7.3 h (logged) | P1.3 (#177); P1.4a committed, P1.4b started | W2's own steps already done; pulled in P1.3 (6 h) and P1.4 (6 h) from W4; review held a day late (Nov 16) |
 | W3 (Nov 16–22) | 13 h | 3.1 h (logged) | P1.4 (#182), closing #19 and #178–#180; P1.5a committed | every step due by W4 merged, about 2 weeks early; P1.6 not started; review held a day late (Nov 23) |
-| W4 (Nov 23–29) | 7 h (9 h with stretch) | | | W4's own steps (P1.3, P1.4) already done; finish P1.5 (~2 h), pull in P1.6 (5 h) from W5; stretch: P1.8 (4 h) from W6 |
+| W4 (Nov 23–29) | 7 h (9 h with stretch) | 7.2 h (logged) | P1.5 (#189), closing #20; P1.6 (#194), closing #21 and its sub-issues | goal met by Nov 24; stretch not started; first review held on the Sunday since W1 |
+| W5 (Nov 30 – Dec 6) | 8 h (11 h with stretch) | | | P1.7 (4 h); pull in P1.8 open-source readiness (4 h, MIT) from W6; stretch: P1.9 deploy (3 h, now Vercel) from W6 |
 
 ### Retros
 
@@ -218,3 +219,23 @@ Planned is the sum of the sprint's estimates. Actual is filled in at the Sunday 
   each: 8.9 h of 12 h, 26% under. Estimates stay: the log counts only typing and review time, not
   Claude's drafting, and smaller estimates would make plans emptier, not truer. Checked again at the
   Phase 1 review (Dec 13).
+
+**W4** (Nov 29)
+- **Keep:** `/code-review high` before the PR: it found a parked car drifting on the curve and a
+  2461 km/h teleport in car 3's data, which became the speed and still rules in `CarTrack`.
+  Mutation testing, which killed four surviving mutants (the 400/401 km/h edge among them). Asking
+  Claude to type the mechanical sub-items ("pls do 6.a") kept the sprint moving.
+- **Stop:** leaving the timer running while away: on Nov 24 it ran unattended from 16:35 and had to
+  be cut back by hand. Long handovers: one covered several sub-items at once and was too much to
+  take in.
+- **Try:** say "pause" before stepping away; handovers of one sub-item at a time, the next one
+  after "done".
+- **Velocity:** 7.2 h of 7 h planned (103%), the first sprint at or over 80% since W1, so the
+  under-80% streak ends. About 16 h of Phase 1 is left (P1.7 4, P1.8 4, P1.9 3, P1.10 4,
+  P1.R 1): 8 h a week makes Dec 13, close to W4's pace.
+- **Calibration:** P1.5 took about 2.5 h for its last ~2 h, and P1.6 about 4.5 h against 5 h.
+  Estimates hold.
+- **Decisions (Nov 24):** the licence is MIT, applied in P1.8 with the unofficial, non-commercial
+  disclaimer. P1.9 deploys to Vercel instead of GitHub Pages: a preview per PR, real security
+  headers (CSP) from `vercel.json`, and no `/pitwall/` base path. Issue #24 and this page's wording
+  change when P1.9 starts.

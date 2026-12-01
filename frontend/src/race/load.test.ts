@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import monza from '../../public/races/monza-2024.json?raw'
-import { loadRace, parseRace, ReplayError, undelta } from './load'
+import { CHECK_MEASURE, DOWNLOAD_MEASURE, loadRace, parseRace, ReplayError, undelta } from './load'
 
 // One car in the export's format, with the three samples. `changes` replaces some of its fields.
 function carJson(changes: Record<string, unknown> = {}) {
@@ -149,6 +149,21 @@ describe('loadRace', () => {
     const race = await loadRace('/races/test.json', fetchFn)
     expect(race.cars).toHaveLength(1)
     expect(fetchFn).toHaveBeenCalledWith('/races/test.json', expect.anything())
+  })
+
+  it('times the download and the check', async () => {
+    performance.clearMeasures()
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(okResponse(raceJson()))
+    await loadRace('/races/test.json', fetchFn)
+    expect(performance.getEntriesByName(DOWNLOAD_MEASURE)).toHaveLength(1)
+    expect(performance.getEntriesByName(CHECK_MEASURE)).toHaveLength(1)
+  })
+
+  it('times nothing that failed', async () => {
+    performance.clearMeasures()
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(new Response('<html>'))
+    await expect(loadRace('/races/test.json', fetchFn)).rejects.toThrow(ReplayError)
+    expect(performance.getEntriesByType('measure')).toHaveLength(0)
   })
 
   it('reports a network failure', async () => {

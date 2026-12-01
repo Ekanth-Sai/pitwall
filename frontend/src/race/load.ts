@@ -158,12 +158,17 @@ export function parseRace(data: unknown): Race {
   }
 }
 
+/** The performance.measure names for a load's two halves: download and parse, then the check. */
+export const DOWNLOAD_MEASURE = 'race: download and parse'
+export const CHECK_MEASURE = 'race: check'
+
 /** Downloads and checks a race file. `fetchFn` is swappable so tests need no network. */
 export async function loadRace(
   url: string,
   fetchFn: typeof fetch = fetch,
   timeoutMs = 30_000,
 ): Promise<Race> {
+  const started = performance.now()
   let response: Response
   try {
     response = await fetchFn(url, { signal: AbortSignal.timeout(timeoutMs) })
@@ -186,5 +191,10 @@ export async function loadRace(
     }
     throw new ReplayError(`${url} is not valid JSON`, { cause: e })
   }
-  return parseRace(data)
+  // named timings, for the browser's performance tools and the frame-stats panel
+  performance.measure(DOWNLOAD_MEASURE, { start: started })
+  const downloaded = performance.now()
+  const race = parseRace(data)
+  performance.measure(CHECK_MEASURE, { start: downloaded })
+  return race
 }

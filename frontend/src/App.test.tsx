@@ -85,6 +85,18 @@ describe('App', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  it('measures the race only in a perf build', async () => {
+    const { unmount } = render(<App load={() => Promise.resolve(race)} />)
+    await screen.findByRole('img', { name: 'Track map' })
+    expect(screen.queryByRole('complementary', { name: 'Frame stats' })).not.toBeInTheDocument()
+    unmount()
+
+    vi.stubEnv('MODE', 'perf')
+    render(<App load={() => Promise.resolve(race)} />)
+    await screen.findByRole('img', { name: 'Track map' })
+    expect(screen.getByRole('complementary', { name: 'Frame stats' })).toBeInTheDocument()
+  })
+
   it('puts each car at its first sample', async () => {
     const { container } = render(<App load={() => Promise.resolve(race)} />)
     await screen.findByRole('img', { name: 'Track map' })

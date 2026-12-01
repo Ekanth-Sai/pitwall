@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { App, RACE_URL } from './App.tsx'
+import { App, LICENSE_URL, RACE_URL } from './App.tsx'
 import type { Car, Race } from './race/load'
 import { Projection } from './track/projection'
 
@@ -69,6 +69,20 @@ describe('App', () => {
       'href',
       'https://openf1.org',
     )
+  })
+
+  it('says in the footer that it is unofficial, and whose the trade marks are', () => {
+    render(<App load={never} />)
+    const footer = screen.getByRole('contentinfo')
+    expect(footer).toHaveTextContent(
+      'pitwall is unofficial and non-commercial, and is not associated in any way with the Formula 1 companies.',
+    )
+    expect(footer).toHaveTextContent('are trade marks of Formula One Licensing B.V.')
+  })
+
+  it('links to the licence', () => {
+    render(<App load={never} />)
+    expect(screen.getByRole('link', { name: 'MIT licence' })).toHaveAttribute('href', LICENSE_URL)
   })
 
   it('says it is loading until the race arrives', () => {

@@ -94,3 +94,14 @@ body {
 .frame-stats p {
   margin: 0;
 }
+
+/* the credits and the disclaimer: small, below everything else */
+footer {
+  margin-top: 16px;
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+
+footer p {
+  margin: 4px 0;
+}

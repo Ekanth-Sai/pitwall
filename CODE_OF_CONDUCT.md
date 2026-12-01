@@ -16,13 +16,13 @@ The full text linked above is the one that applies; this summary doesn't replace
 
 ## Reporting
 
-Report anything that breaks this code privately, in either of these ways:
+Report anything that breaks this code privately: open a private report from the repository's
+[Security tab](https://github.com/Ekanth-Sai/pitwall/security/advisories/new) and start its title
+with "Conduct:". Only the maintainer can see it. Link the comment, issue or pull request if there is
+one.
 
-- **A comment, issue or pull request:** use its "…" menu, then **Report content**, and choose to
-  report it to the repository's maintainers.
-- **Anything else, or anything you'd rather explain:** open a private report from the repository's
-  [Security tab](https://github.com/Ekanth-Sai/pitwall/security/advisories/new) and start its
-  title with "Conduct:". Only the maintainer can see it.
+For abuse that breaks GitHub's own rules (spam, threats, harassment across projects), you can also
+use the "…" menu on the content, then **Report content**, which goes to GitHub.
 
 Every report is read and answered. Reports are kept confidential, and nobody is penalised for
 reporting in good faith.

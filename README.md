@@ -25,6 +25,12 @@ make figures         # regenerate docs/figures/ (fetches from OpenF1 once, then 
 - [Design docs](docs/design/README.md): architecture, ingest, track outline, OpenF1 data, security
 - [CHANGELOG.md](CHANGELOG.md): releases
 
+## Contributing
+
+Issues and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the
+checks. Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md), and security problems are
+reported privately, as [SECURITY.md](SECURITY.md) describes.
+
 ## Data
 
 Race data comes from [OpenF1](https://openf1.org), a free API for Formula 1 data. pitwall is

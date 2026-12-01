@@ -39,7 +39,7 @@ non-commercial and caches what it fetches so it asks for each request only once.
 ## Licence and legal
 
 The code is under the [MIT licence](LICENSE): use it, change it and share it, keeping the copyright
-notice.
+notice and the licence text with it.
 
 pitwall is an unofficial project, made for fun and learning. It is not associated in any way with
 the Formula 1 companies, the FIA or any team. F1, FORMULA ONE, FORMULA 1, FIA FORMULA ONE WORLD

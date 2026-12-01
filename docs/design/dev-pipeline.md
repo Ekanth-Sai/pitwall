@@ -38,6 +38,12 @@ Dependabot PR wait for an update and a second CI run while CI on `main` already 
 merge; and CodeQL as a required check, as it already reports on every PR. Tags aren't covered, so
 releases (below) work as before.
 
+**When `audit` blocks everything.** With no bypass, a newly published CVE that has no fixed release
+yet fails `audit` on every PR, including the one that would deal with it. The way out is a PR that
+adds `--ignore-vuln <ID>` to the `pip-audit` line in the `Makefile`, with a comment giving the
+reason and a date to look again, and an issue to remove it. That PR still has to pass `python` and
+`frontend`, so nothing else gets through on the back of it. Editing the ruleset is the last resort.
+
 See what applies to `main` with `gh api repos/Ekanth-Sai/pitwall/rules/branches/main`.
 
 ## CI jobs

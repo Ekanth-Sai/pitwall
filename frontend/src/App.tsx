@@ -80,8 +80,9 @@ export function App({ load = loadMonza }: AppProps) {
         </p>
         <p>
           pitwall is unofficial and non-commercial, and is not associated in any way with the
-          Formula 1 companies. F1, FORMULA ONE, FORMULA 1, FIA FORMULA ONE WORLD CHAMPIONSHIP, GRAND
-          PRIX and related marks are trade marks of Formula One Licensing B.V.
+          Formula 1 companies, the FIA or any team. F1, FORMULA ONE, FORMULA 1, FIA FORMULA ONE
+          WORLD CHAMPIONSHIP, GRAND PRIX and related marks are trade marks of Formula One Licensing
+          B.V. Team names and colours are used only to tell the cars apart.
         </p>
       </footer>
     </>

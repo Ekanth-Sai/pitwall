@@ -75,9 +75,10 @@ describe('App', () => {
     render(<App load={never} />)
     const footer = screen.getByRole('contentinfo')
     expect(footer).toHaveTextContent(
-      'pitwall is unofficial and non-commercial, and is not associated in any way with the Formula 1 companies.',
+      'pitwall is unofficial and non-commercial, and is not associated in any way with the Formula 1 companies, the FIA or any team.',
     )
     expect(footer).toHaveTextContent('are trade marks of Formula One Licensing B.V.')
+    expect(footer).toHaveTextContent('Team names and colours are used only to tell the cars apart.')
   })
 
   it('links to the licence', () => {

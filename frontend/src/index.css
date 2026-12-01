@@ -105,3 +105,8 @@ footer {
 footer p {
   margin: 4px 0;
 }
+
+/* pnpm perf only: room below the footer, so the fixed frame-stats panel doesn't cover it */
+body:has(.frame-stats) {
+  padding-bottom: 5rem;
+}

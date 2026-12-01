@@ -1,0 +1,49 @@
+name: Bug report
+description: Something in pitwall doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. For a security problem, don't use this form: see SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: Steps from a fresh start, as short as you can make them.
+      placeholder: |
+        1. Open the demo
+        2. Click 10×
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part
+      options:
+        - The browser app
+        - The Python package or its scripts
+        - Docs
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: Browser and version, or OS and Python version, and the pitwall version or commit.
+      placeholder: Firefox 133 on Ubuntu 24.04, main at 0b157a6
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error messages or logs
+      description: Paste them as text; they're shown as code.
+      render: text

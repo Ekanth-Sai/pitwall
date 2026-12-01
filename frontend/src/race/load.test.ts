@@ -1,7 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import monza from '../../public/races/monza-2024.json?raw'
-import { loadRace, parseRace, ReplayError, undelta } from './load'
+import {
+  CHECK_MEASURE,
+  DOWNLOAD_MEASURE,
+  either,
+  firstNonInteger,
+  loadRace,
+  parseRace,
+  ReplayError,
+  undelta,
+} from './load'
 
 // One car in the export's format, with the three samples. `changes` replaces some of its fields.
 function carJson(changes: Record<string, unknown> = {}) {
@@ -52,6 +61,42 @@ describe('undelta', () => {
 
   it('handles an empty column', () => {
     expect(undelta([])).toHaveLength(0)
+  })
+})
+
+describe('firstNonInteger', () => {
+  it('finds the first value that is not a whole number', () => {
+    expect(firstNonInteger([1, -2, 0, 3.5, 4.5])).toBe(3)
+    expect(firstNonInteger([1, '2'])).toBe(1)
+    expect(firstNonInteger([null])).toBe(0)
+  })
+
+  it('rejects whole numbers too big to be exact', () => {
+    expect(firstNonInteger([2 ** 53 - 1, 2 ** 53])).toBe(1)
+  })
+
+  it('finds nothing when every value is a whole number, or there are none', () => {
+    expect(firstNonInteger([0, -1, 2 ** 53 - 1])).toBe(-1)
+    expect(firstNonInteger([])).toBe(-1)
+  })
+})
+
+describe('either', () => {
+  it('aborts when either signal does, with its reason', () => {
+    for (const k of [0, 1]) {
+      const pair = [new AbortController(), new AbortController()] as const
+      const signal = either(pair[0].signal, pair[1].signal)
+      expect(signal.aborted).toBe(false)
+      pair[k]?.abort(`reason ${String(k)}`)
+      expect(signal.aborted).toBe(true)
+      expect(signal.reason).toBe(`reason ${String(k)}`)
+    }
+  })
+
+  it('starts aborted when a signal already is', () => {
+    const live = new AbortController().signal
+    expect(either(AbortSignal.abort('gone'), live).reason).toBe('gone')
+    expect(either(live, AbortSignal.abort('late')).reason).toBe('late')
   })
 })
 
@@ -125,23 +170,59 @@ describe('parseRace', () => {
   })
 
   it('keeps the message short when many values are wrong', () => {
-    const many = Array.from({ length: 1000 }, () => 1.5)
-    const race = raceJson([carJson({ t: many.map(() => 1), x: many, y: many })])
+    // 10 cars, each with a bad x and a bad y: 20 problems
+    const cars = Array.from({ length: 10 }, (_, k) =>
+      carJson({ number: k + 1, x: [1.5, 0, 0], y: [0, 0, 2.5] }),
+    )
     let message = ''
     try {
-      parseRace(race)
+      parseRace(raceJson(cars))
     } catch (e) {
       message = (e as Error).message
     }
-    expect(message).toContain('(and 1995 more)')
+    expect(message).toContain('(and 15 more)')
     expect(message.length).toBeLessThan(2000)
   })
 
-  it('rejects positions that are not integers', () => {
-    const race = raceJson([carJson({ x: [1.5, 0, 0] })])
-    expect(() => parseRace(race)).toThrow(ReplayError)
+  it('says which position is not an integer, and where', () => {
+    const race = raceJson([carJson({ y: [0, 0.5, 0] })])
+    expect(() => parseRace(race)).toThrow('[1] is 0.5, not an integer')
+    expect(() => parseRace(race)).toThrow('at cars[0].y')
+  })
+
+  it('rejects a time that is not an integer', () => {
+    const race = raceJson([carJson({ t: [56, 200.5, 240] })])
+    expect(() => parseRace(race)).toThrow('[1] is 200.5, not an integer')
+  })
+
+  it('shows a bad value as JSON, cut short', () => {
+    const nested = raceJson([carJson({ x: [0, [1, 2], 0] })])
+    expect(() => parseRace(nested)).toThrow('[1] is [1,2], not an integer')
+    const huge = raceJson([carJson({ x: [0, 0, 'a'.repeat(100_000)] })])
+    expect(() => parseRace(huge)).toThrow(`[2] is "${'a'.repeat(39)}..., not an integer`)
+  })
+
+  it('rejects a column that is not an array', () => {
+    const race = raceJson([carJson({ x: 'nope' })])
+    expect(() => parseRace(race)).toThrow('expected an array')
+  })
+
+  it('rejects a car with no samples', () => {
+    const race = raceJson([carJson({ t: [], x: [], y: [] })])
+    expect(() => parseRace(race)).toThrow('expected at least 1 sample')
   })
 })
+
+// a fetch that never answers, and fails the way fetch does once its signal aborts
+function hangingFetch() {
+  return vi.fn<typeof fetch>((_url, init) => {
+    return new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        reject(init.signal?.reason as Error)
+      })
+    })
+  })
+}
 
 describe('loadRace', () => {
   it('fetches and parses the file', async () => {
@@ -151,10 +232,40 @@ describe('loadRace', () => {
     expect(fetchFn).toHaveBeenCalledWith('/races/test.json', expect.anything())
   })
 
+  it('times the download and the check', async () => {
+    performance.clearMeasures()
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(okResponse(raceJson()))
+    await loadRace('/races/test.json', fetchFn)
+    expect(performance.getEntriesByName(DOWNLOAD_MEASURE)).toHaveLength(1)
+    expect(performance.getEntriesByName(CHECK_MEASURE)).toHaveLength(1)
+  })
+
+  it('times nothing that failed', async () => {
+    performance.clearMeasures()
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(new Response('<html>'))
+    await expect(loadRace('/races/test.json', fetchFn)).rejects.toThrow(ReplayError)
+    expect(performance.getEntriesByType('measure')).toHaveLength(0)
+  })
+
   it('reports a network failure', async () => {
     const fetchFn = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline'))
     await expect(loadRace('/races/test.json', fetchFn)).rejects.toThrow(
       'could not download /races/test.json: TypeError: offline',
+    )
+  })
+
+  it('says it was cancelled, not that the JSON is bad, when cancelled while reading the body', async () => {
+    const cancel = new AbortController()
+    const halfway = {
+      ok: true,
+      json: () => Promise.reject(new DOMException('aborted', 'AbortError')),
+    } as unknown as Response
+    const fetchFn = vi.fn<typeof fetch>(() => {
+      cancel.abort()
+      return Promise.resolve(halfway)
+    })
+    await expect(loadRace('/races/test.json', fetchFn, 30_000, cancel.signal)).rejects.toThrow(
+      'could not download /races/test.json: cancelled',
     )
   })
 
@@ -178,13 +289,17 @@ describe('loadRace', () => {
   })
 
   it('gives up after the timeout', async () => {
-    const fetchFn = vi.fn<typeof fetch>((_url, init) => {
-      return new Promise((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () => {
-          reject(init.signal?.reason as Error)
-        })
-      })
-    })
+    const fetchFn = hangingFetch()
     await expect(loadRace('/races/test.json', fetchFn, 10)).rejects.toThrow('timed out after 10 ms')
+  })
+
+  it('stops the download when cancelled', async () => {
+    const fetchFn = hangingFetch()
+    const cancel = new AbortController()
+    const loading = loadRace('/races/test.json', fetchFn, 30_000, cancel.signal)
+    expect(fetchFn.mock.calls[0]?.[1]?.signal?.aborted).toBe(false)
+    cancel.abort()
+    await expect(loading).rejects.toThrow('could not download /races/test.json: cancelled')
+    expect(fetchFn.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
   })
 })

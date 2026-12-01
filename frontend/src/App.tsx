@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 
+import { Measured } from './perf/Measured'
 import { loadRace, type Race } from './race/load'
 import { RaceView } from './RaceView'
 
@@ -13,12 +14,12 @@ type LoadState =
   | { readonly status: 'error'; readonly message: string }
 
 interface AppProps {
-  /** Fetches the race. Swappable so tests need no network. */
-  readonly load?: () => Promise<Race>
+  /** Fetches the race, and stops if `signal` aborts. Swappable so tests need no network. */
+  readonly load?: (signal: AbortSignal) => Promise<Race>
 }
 
-function loadMonza(): Promise<Race> {
-  return loadRace(RACE_URL)
+function loadMonza(signal: AbortSignal): Promise<Race> {
+  return loadRace(RACE_URL, fetch, undefined, signal)
 }
 
 function errorMessage(error: unknown): string {
@@ -32,10 +33,12 @@ export function App({ load = loadMonza }: AppProps) {
     // set to false by the cleanup below, when `load` changes or the page goes away:
     // a download that finishes after that must not overwrite newer state
     let current = true
+    // aborted by the same cleanup, so a download nobody will use stops instead of finishing
+    const controller = new AbortController()
     async function run() {
       let next: LoadState
       try {
-        next = { status: 'ready', race: await load() }
+        next = { status: 'ready', race: await load(controller.signal) }
       } catch (error) {
         next = { status: 'error', message: errorMessage(error) }
       }
@@ -46,6 +49,7 @@ export function App({ load = loadMonza }: AppProps) {
     void run()
     return () => {
       current = false
+      controller.abort()
     }
   }, [load])
 
@@ -54,7 +58,15 @@ export function App({ load = loadMonza }: AppProps) {
       <h1>pitwall</h1>
       {state.status === 'loading' && <p role="status">Loading the race...</p>}
       {state.status === 'error' && <p role="alert">Could not load the race: {state.message}</p>}
-      {state.status === 'ready' && <RaceView race={state.race} />}
+      {state.status === 'ready' &&
+        // `pnpm perf` builds in "perf" mode; every other build drops Measured altogether
+        (import.meta.env.MODE === 'perf' ? (
+          <Measured>
+            <RaceView race={state.race} />
+          </Measured>
+        ) : (
+          <RaceView race={state.race} />
+        ))}
       <footer>
         Data from <a href="https://openf1.org">OpenF1</a>. Unofficial and non-commercial.
       </footer>

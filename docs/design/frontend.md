@@ -35,6 +35,7 @@ frontend/
 ├── public/               copied as-is into the build: favicon, races/monza-2024.json (P1.1)
 ├── scripts/
 │   └── interpolation-figure.js  `pnpm figure`: writes docs/figures/interpolation.svg (P1.6)
+├── dist-perf/            `pnpm perf`'s build (ignored by git)
 └── src/
     ├── main.tsx          entry point: mounts App into index.html's #root
     ├── App.tsx           the top component: downloads the race, then shows it
@@ -46,6 +47,9 @@ frontend/
     ├── figures/          figures for docs/, drawn as React components (not in the app bundle)
     │   ├── InterpolationFigure.tsx  one car through a corner: linear vs Catmull-Rom
     │   └── interpolation.ts  finds the corner, renders the figure to SVG text
+    ├── perf/             only in `pnpm perf` builds (P1.7)
+    │   ├── frameStats.ts FrameStats: the last 600 frame times and their percentiles
+    │   └── Measured.tsx  the frame-stats panel, around the race view
     ├── race/load.ts      downloads and checks the race file, decodes the deltas
     ├── replay/
     │   ├── clock.ts      PlaybackClock: race time from wall time, speed, play/pause/seek
@@ -77,6 +81,7 @@ Run from `frontend/` as `pnpm <script>`, or from the repo root through the Makef
 | `build` | `make web-build` | Type check, then bundle into `dist/` |
 | `preview` | | Serves `dist/` locally, to try the production build |
 | `figure` | | Writes `docs/figures/interpolation.svg` from the Monza race (P1.6) |
+| `perf` | | Builds with the frame-stats panel and React's profiling build, then serves it on http://localhost:4173 (P1.7) |
 
 `pnpm check` runs the same steps as CI, stopping at the first failure:
 
@@ -204,11 +209,9 @@ flowchart LR
 7. **Dots overlap.** At the start, 20 cars sit within about 200 m on the grid, so their numbers
    cover each other. Spreading labels apart is P5.7 (label collisions).
 8. **Left for later** (from the P1.3 code review):
-   - *P1.7:* the cleanup ignores a late download but doesn't cancel it, so it still finishes and
-     runs the check. That only costs anything when `load` changes mid-download, which doesn't
-     happen yet, and in development, where `StrictMode` runs the effect twice. Cancelling means
-     passing an `AbortController`'s signal down to `fetch`, combined with the timeout.
-   - *P1.7:* the check itself (below).
+   - *P1.7, done:* the cleanup ignored a late download but didn't cancel it, so it still finished
+     and ran the check. The cleanup now aborts it ([below](#checking-the-frame-budget-p17)).
+   - *P1.7, done:* the check itself (below) is 5 to 18 times faster.
    - *P4.8 (scrubber and race choice):* when `load` changes, the old race stays on screen until
      the new one arrives. It should go back to "loading" once there's a way to pick another race.
 
@@ -222,8 +225,9 @@ flowchart LR
 | `pnpm check` | 49 tests, 100% coverage |
 
 The check is the slow part, because zod looks at each of about a million integers one at a time.
-It's a one-off cost at load, not per frame. P1.7 decides whether a faster check (for example one
-plain loop per column) is worth it.
+It's a one-off cost at load, not per frame. P1.7 found it was the biggest cost in the app and
+replaced it with one plain loop per column: 22 to 72 ms in the browser
+([below](#checking-the-frame-budget-p17)).
 
 ## Playing the race (P1.4)
 
@@ -306,8 +310,9 @@ stateDiagram-v2
 8. **Re-rendering every frame is a choice to check later.** 20 dots re-rendered by React 60 times
    a second is the simple way. `TrackMap` re-renders with them, because the cars are its children,
    so it keeps its circuit and pit-lane path strings with `useMemo`: the track never changes, and
-   projecting its 500 points every frame would be wasted. P1.7 measures the rest, and moves the
-   positions to direct DOM updates through refs if it doesn't fit in 16.7 ms.
+   projecting its 500 points every frame would be wasted. P1.7 measured the rest: React's render
+   takes 0.3 ms at the 95th percentile, so re-rendering stays
+   ([below](#checking-the-frame-budget-p17)).
 9. **Left for later** (from the P1.4 code review):
    - *P1.5 (controls), done:* the frame loop kept running after the clock stopped at the end.
      `useAnimationFrame` now has an `active` flag, and the loop runs only while the race plays
@@ -533,11 +538,11 @@ flowchart LR
      pair implies 14 to 53 km/h, the samples either side 270 to 630 km/h), and the curve briefly
      moves the car backwards, by 2.2 m at worst. Each sample is plausible on its own, so the
      neighbour checks don't catch it; P7's jump detector, which sees the whole stretch, can.
-   - *P1.7 (perf review):* `positionAt` for 20 cars now takes about 10 µs a frame, up from about
-     3 µs in P1.4: the curve, and the distance checks done again on every frame. They only change
-     when the pair does, so they could be kept with the cursor. `catmullRom` also makes a few
-     small arrays per call (about 100 a frame). Both are far below the 16.7 ms budget; the frame
-     profile decides.
+   - *P1.7 (perf review), not changed:* `positionAt` for 20 cars now takes about 10 µs a frame,
+     up from about 3 µs in P1.4: the curve, and the distance checks done again on every frame.
+     They only change when the pair does, so they could be kept with the cursor. `catmullRom` also
+     makes a few small arrays per call (about 100 a frame). The frame profile showed the whole
+     render at 0.3 ms, so 10 µs isn't worth the extra state.
 
 ### Measured (Monza)
 
@@ -549,6 +554,108 @@ flowchart LR
 | A parked car's drift between two identical samples | 0 (was 25 m before the code review) |
 | Bundle | 317.78 kB JS (97.19 kB gzipped), 0.6 kB more than P1.5; the figure code isn't in it |
 | `pnpm check` | 146 tests, 100% coverage; mutation testing caught all 36 mutants in the new code, and all 14 in the review fixes |
+
+## Checking the frame budget (P1.7)
+
+The budget is 16.7 ms a frame: one screen refresh at 60 Hz. P1.7 measured the frame path and the
+load in real browsers, fixed the one cost that mattered, and wrote down what it left alone.
+
+```mermaid
+flowchart LR
+    A["page opens"] --> B["fetch + JSON.parse<br/>race: download and parse"]
+    B --> C["zod shape check<br/>+ integer loop<br/>race: check"]
+    C --> D["first frame"]
+    D --> E["every frame:<br/>positionAt x 20, React render,<br/>browser style, layout, paint"]
+    E --> E
+```
+
+1. **`pnpm perf` measures a production build.** `vite build --mode perf` swaps `react-dom/client`
+   for React's profiling build, so `<Profiler>` still reports render times in a minified bundle,
+   and `App` wraps the race view in `Measured`. Every other build drops `Measured` entirely:
+   `import.meta.env.MODE === 'perf'` becomes `'production' === 'perf'` at build time, and the
+   bundler removes the dead branch. Checked by searching the normal bundle for the panel's text.
+2. **The panel shows three lines, updated every 60 frames.**
+   - *frame:* the time between two screen refreshes, from a `requestAnimationFrame` loop of its
+     own that runs even while the race is paused. 16.7 ms is 60 fps; 33 ms is a dropped frame.
+   - *render:* React's `actualDuration` for the race view, per commit. The numbers live in a
+     `Panel` component of their own, so refreshing them doesn't draw `Measured` again; when it
+     did, the `Profiler` reported a render of the race once a second that never happened (found
+     in code review).
+   - *load:* two `performance.measure` timings that `loadRace` always records, so they also show
+     in the browser's Performance panel.
+
+   Frames and renders are p50, p95 and max over the last 600 of each, held in `FrameStats`, a ring
+   buffer: memory stays the same however long the race plays. 600 frames is about 10 s; 600
+   renders can span much longer, as nothing renders while the race is paused. Percentiles, not
+   averages: one dropped frame in twenty is a visible stutter, and an average hides it.
+3. **Where the numbers come from.** The author's laptop in Firefox and Chrome, with and without
+   Chrome's 4× CPU slowdown (roughly a mid-range phone), and headless Chrome 138 driven over the
+   DevTools protocol by a script, which also recorded a 5 s trace. Firefox rounds its clock to
+   whole milliseconds, so its render times read 0.0 or 1.0. A max of several seconds is the window
+   losing focus (browsers pause frames then), not the app.
+4. **React re-rendering every frame stays.** P1.4 planned to switch to direct DOM updates through
+   refs if rendering didn't fit. It takes 0.3 ms at the 95th percentile, 2.2 ms with the CPU 4×
+   slower: 2 to 13% of the budget.
+5. **The bottleneck was the load, not the frames.** zod checked each of the file's million
+   integers with its own schema: 322 to 407 ms with the page frozen, 1.2 s at 4× slowdown, before
+   the first frame. Now zod checks the shape (names, types, which fields are arrays) and
+   `firstNonInteger` checks each column with one plain loop, using `Number.isSafeInteger` as
+   `z.int()` did. Errors got better too: `[1] is 0.5, not an integer` at `cars[0].y`, instead of
+   one "expected int" per bad value. The value is shown as JSON and cut to 40 characters, so a
+   broken file can't put a megabyte into the message.
+6. **A download nobody will use is cancelled.** `App`'s cleanup aborts an `AbortController`, and
+   `loadRace` combines its signal with the timeout, so the download stops at whichever comes
+   first. In development `StrictMode` mounts every effect twice, so the race file was downloaded
+   and checked twice on every page open; now the first is stopped. Two details from code review:
+   - The signals are combined by `either`, not `AbortSignal.any`: that needs Safari 17.4 or
+     Firefox 124, and the build still supports Safari 16.4 and Firefox 114, where the race would
+     not have loaded at all.
+   - A cancel while the body is still arriving reports "cancelled", not "not valid JSON".
+7. **Dropped frames that aren't the app's.** Chrome at real speed showed a p95 of 33 ms in one
+   run at 1× and 16.8 ms at 10×, with React at 0.3 ms in both; headless Chrome never dropped a
+   frame. Firefox's first run had a p95 of 33 ms; three later runs, with the same code, had 17 to
+   25 ms. With the app's own work under 3 ms, these come from the machine (other tabs, power
+   saving, the browser warming up), and nothing in the page fixes them.
+8. **Tried and dropped: moving dots with a CSS `transform`.** It sometimes lets a browser move an
+   element on the GPU without repainting. A build with `style="transform: translate(…px, …px)"`
+   instead of the SVG `transform` attribute was ready to compare, with the dots checked to land on
+   the same pixels, but Firefox's stutter was already gone with the current code, so there was
+   nothing for it to improve.
+9. **Left for later:**
+   - *P1.9 (deploy):* "download and parse" is now the largest load cost, 0.5 to 0.8 s locally,
+     mostly reading 4 MB. Vercel serves it gzipped (1.27 MB); measure again there before changing
+     anything.
+   - *P5.11 (perf review with every panel):* `positionAt`'s per-frame neighbour checks and
+     `catmullRom`'s small arrays (about 10 µs a frame, P1.6) stay until a profile says otherwise.
+
+### Measured
+
+Frames, p50 / p95 / max in ms over 600 frames, current code:
+
+| Browser | CPU | Speed | Frame | Render |
+|---|---|---|---|---|
+| Chrome | normal | 1× | 16.6 / 16.7 / 49.8 | 0.2 / 0.3 / 0.5 |
+| Chrome | normal | 10× | 16.6 / 16.7 / 33.3 | 0.1 / 0.3 / 1.1 |
+| Chrome | 4× slower | 1× | 16.6 / 16.7 / 66.5 | 0.6 / 1.2 / 7.2 |
+| Firefox | normal | 1× | 17 / 17 / 18 | 0 / 1 / 1 |
+| Firefox | normal | 10× | 17 / 17 / 1957 (focus lost) | 0 / 1 / 1 |
+| Headless Chrome | 4× slower | 10× | 16.7 / 16.7 / 16.8 | 0.7 / 1.3 / 7.5 |
+
+The race-file check, before and after:
+
+| Where | Before | After |
+|---|---|---|
+| Firefox | 407 ms | 22 ms |
+| Chrome | 399 ms | 72 ms |
+| Headless Chrome | 322 ms | 40 ms |
+| Headless Chrome, CPU 4× slower | 1162 ms | 314 ms |
+| Node 22, `parseRace` on Monza | about 285 ms | about 40 ms |
+
+| | |
+|---|---|
+| Headless trace, 5 s at 4× slowdown and 10× | main thread idle 61% (35% before; most of the gap is run-to-run variation, as the check only runs at load) |
+| Bundle | 318.72 kB JS (97.53 kB gzipped), 0.9 kB more than P1.6; the `pnpm perf` build is 337.91 kB with the profiler and the panel |
+| `pnpm check` | 177 tests, 100% coverage; mutation testing caught all 22 planted bugs in the new code, one after a test that checks the recorded render time was added |
 
 ## Measured (P1.2, empty app)
 

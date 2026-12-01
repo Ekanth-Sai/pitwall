@@ -11,7 +11,40 @@ export class ReplayError extends Error {
 const MAX_ISSUES = 5
 
 const point = z.tuple([z.number(), z.number()])
-const deltas = z.array(z.int())
+
+/**
+ * Where the first value that isn't a whole number is, or -1 if they all are. One plain loop: a race
+ * has about a million of them, and checking each with its own zod schema took most of the load.
+ */
+export function firstNonInteger(values: readonly unknown[]): number {
+  for (let i = 0; i < values.length; i++) {
+    if (!Number.isSafeInteger(values[i])) {
+      return i
+    }
+  }
+  return -1
+}
+
+/**
+ * A value as JSON, cut to 40 characters: a broken file can hold a megabyte where a number was. It
+ * came from JSON.parse, so it always has a JSON form.
+ */
+function shortJson(value: unknown): string {
+  const json = JSON.stringify(value)
+  return json.length > 40 ? `${json.slice(0, 40)}...` : json
+}
+
+// a column of integers: zod checks it's an array, the loop above checks what's in it
+const deltas = z.custom<number[]>(Array.isArray, 'expected an array').check((ctx) => {
+  const i = firstNonInteger(ctx.value)
+  if (i !== -1) {
+    ctx.issues.push({
+      code: 'custom',
+      message: `[${String(i)}] is ${shortJson(ctx.value[i])}, not an integer`,
+      input: ctx.value,
+    })
+  }
+})
 
 const trackSchema = z.object({
   format: z.literal(1),
@@ -33,7 +66,7 @@ const carSchema = z
     team: z.string(),
     colour: z.string().regex(/^[0-9A-F]{6}$/),
     ink: z.enum(['black', 'white']),
-    t: deltas.min(1),
+    t: deltas.refine((t) => t.length > 0, 'expected at least 1 sample'),
     x: deltas,
     y: deltas,
   })
@@ -158,18 +191,49 @@ export function parseRace(data: unknown): Race {
   }
 }
 
-/** Downloads and checks a race file. `fetchFn` is swappable so tests need no network. */
+/** The performance.measure names for a load's two halves: download and parse, then the check. */
+export const DOWNLOAD_MEASURE = 'race: download and parse'
+export const CHECK_MEASURE = 'race: check'
+
+/**
+ * A signal that aborts as soon as either of two does, with that one's reason. AbortSignal.any does
+ * this, but Safari before 17.4 and Firefox before 124, which the build still supports, lack it.
+ */
+export function either(a: AbortSignal, b: AbortSignal): AbortSignal {
+  const both = new AbortController()
+  for (const signal of [a, b]) {
+    if (signal.aborted) {
+      both.abort(signal.reason)
+      break
+    }
+    signal.addEventListener('abort', () => {
+      both.abort(signal.reason)
+    })
+  }
+  return both.signal
+}
+
+/**
+ * Downloads and checks a race file. `fetchFn` is swappable so tests need no network. Aborting
+ * `cancel` stops the download, as the timeout does; the default never aborts.
+ */
 export async function loadRace(
   url: string,
   fetchFn: typeof fetch = fetch,
   timeoutMs = 30_000,
+  cancel: AbortSignal = new AbortController().signal,
 ): Promise<Race> {
+  const started = performance.now()
+  // aborts at whichever comes first: the timeout, or the caller cancelling
+  const signal = either(AbortSignal.timeout(timeoutMs), cancel)
+  // why the download stopped, in words; anything else is described as it is
+  const why = (e: unknown) =>
+    isTimeout(e) ? `timed out after ${String(timeoutMs)} ms` : cancel.aborted ? 'cancelled' : null
   let response: Response
   try {
-    response = await fetchFn(url, { signal: AbortSignal.timeout(timeoutMs) })
+    response = await fetchFn(url, { signal })
   } catch (e) {
-    const why = isTimeout(e) ? `timed out after ${String(timeoutMs)} ms` : String(e)
-    throw new ReplayError(`could not download ${url}: ${why}`, { cause: e })
+    throw new ReplayError(`could not download ${url}: ${why(e) ?? String(e)}`, { cause: e })
   }
   if (!response.ok) {
     throw new ReplayError(`could not download ${url}: HTTP ${String(response.status)}`)
@@ -178,13 +242,18 @@ export async function loadRace(
   try {
     data = await response.json()
   } catch (e) {
-    // the timeout also covers reading the body, which can be slow on a slow connection
-    if (isTimeout(e)) {
-      throw new ReplayError(`could not download ${url}: timed out after ${String(timeoutMs)} ms`, {
-        cause: e,
-      })
+    // the timeout and the cancel also cover reading the body, which can be slow on a slow
+    // connection; only a body that arrived whole and still fails to parse is bad JSON
+    const stopped = why(e)
+    if (stopped !== null) {
+      throw new ReplayError(`could not download ${url}: ${stopped}`, { cause: e })
     }
     throw new ReplayError(`${url} is not valid JSON`, { cause: e })
   }
-  return parseRace(data)
+  // named timings, for the browser's performance tools and the frame-stats panel
+  performance.measure(DOWNLOAD_MEASURE, { start: started })
+  const downloaded = performance.now()
+  const race = parseRace(data)
+  performance.measure(CHECK_MEASURE, { start: downloaded })
+  return race
 }

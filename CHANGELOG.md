@@ -31,6 +31,10 @@ phase, patches in between. How a release is made: [docs/design/dev-pipeline.md](
   About 5 µs a frame for all 20 cars. `pnpm figure` draws one car through a corner both ways
   (`docs/figures/interpolation.svg`). See
   [docs/design/frontend.md](docs/design/frontend.md#smoothing-the-corners-p16).
+- `pnpm perf`: a production build with a frame-stats panel (time between frames, React render time
+  and the load's two halves, as p50/p95/max), using React's profiling build. Other builds leave
+  the panel out. Frames hold 60 fps in Chrome and Firefox, with rendering at 0.3 ms per frame. See
+  [docs/design/frontend.md](docs/design/frontend.md#checking-the-frame-budget-p17).
 - `PacedTransport` (requests spaced apart) and `pitwall.files.write_atomic`, shared by the cache
   and the export.
 - `frontend/`: the browser app's scaffold (Vite, React 19, TypeScript 6 in strict mode,
@@ -42,6 +46,11 @@ phase, patches in between. How a release is made: [docs/design/dev-pipeline.md](
   worked through on real data, with a new figure (`track_axes.png`).
 
 ### Changed
+- The race file loads faster: its integers are checked with one loop per column instead of one zod
+  check each, 22 to 72 ms instead of about 400 ms (0.3 s instead of 1.2 s on a slow CPU). A bad
+  value is reported with its index, such as `[1] is 0.5, not an integer` at `cars[0].y`.
+- A race download that is no longer needed (the page closed, or another race asked for) is
+  cancelled instead of finishing in the background.
 - Team colours are checked when a driver row is parsed: 6 hex digits, upper case, with a `#` or
   spaces removed. Anything else counts as no colour (grey), instead of reaching the code unchecked.
 - Dependabot no longer offers TypeScript minor or major releases (typescript-eslint doesn't support

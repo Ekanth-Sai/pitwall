@@ -85,6 +85,18 @@ describe('App', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  it('measures the race only in a perf build', async () => {
+    const { unmount } = render(<App load={() => Promise.resolve(race)} />)
+    await screen.findByRole('img', { name: 'Track map' })
+    expect(screen.queryByRole('complementary', { name: 'Frame stats' })).not.toBeInTheDocument()
+    unmount()
+
+    vi.stubEnv('MODE', 'perf')
+    render(<App load={() => Promise.resolve(race)} />)
+    await screen.findByRole('img', { name: 'Track map' })
+    expect(screen.getByRole('complementary', { name: 'Frame stats' })).toBeInTheDocument()
+  })
+
   it('puts each car at its first sample', async () => {
     const { container } = render(<App load={() => Promise.resolve(race)} />)
     await screen.findByRole('img', { name: 'Track map' })
@@ -126,6 +138,24 @@ describe('App', () => {
       await old.promise
     })
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Spa')
+  })
+
+  it('stops the download when the page goes away', () => {
+    const load = vi.fn<(signal: AbortSignal) => Promise<Race>>(never)
+    const { unmount } = render(<App load={load} />)
+    const signal = load.mock.calls[0]?.[0]
+    expect(signal?.aborted).toBe(false)
+    unmount()
+    expect(signal?.aborted).toBe(true)
+  })
+
+  it('stops the old download when a newer one starts', () => {
+    const first = vi.fn<(signal: AbortSignal) => Promise<Race>>(never)
+    const second = vi.fn<(signal: AbortSignal) => Promise<Race>>(never)
+    const { rerender } = render(<App load={first} />)
+    rerender(<App load={second} />)
+    expect(first.mock.calls[0]?.[0].aborted).toBe(true)
+    expect(second.mock.calls[0]?.[0].aborted).toBe(false)
   })
 
   it('downloads the Monza file by default', async () => {

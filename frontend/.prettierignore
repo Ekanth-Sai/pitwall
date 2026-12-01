@@ -1,4 +1,5 @@
 dist/
+dist-perf/
 coverage/
 public/races/
 pnpm-lock.yaml

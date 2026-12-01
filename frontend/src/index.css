@@ -94,3 +94,19 @@ body {
 .frame-stats p {
   margin: 0;
 }
+
+/* the credits and the disclaimer: small, below everything else */
+footer {
+  margin-top: 16px;
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+
+footer p {
+  margin: 4px 0;
+}
+
+/* pnpm perf only: room below the footer, so the fixed frame-stats panel doesn't cover it */
+body:has(.frame-stats) {
+  padding-bottom: 5rem;
+}

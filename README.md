@@ -25,7 +25,27 @@ make figures         # regenerate docs/figures/ (fetches from OpenF1 once, then 
 - [Design docs](docs/design/README.md): architecture, ingest, track outline, OpenF1 data, security
 - [CHANGELOG.md](CHANGELOG.md): releases
 
+## Contributing
+
+Issues and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the
+checks. Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md), and security problems are
+reported privately, as [SECURITY.md](SECURITY.md) describes.
+
 ## Data
 
 Race data comes from [OpenF1](https://openf1.org), a free API for Formula 1 data. pitwall is
 non-commercial and caches what it fetches so it asks for each request only once.
+
+## Licence and legal
+
+The code is under the [MIT licence](LICENSE): use it, change it and share it, keeping the copyright
+notice and the licence text with it.
+
+pitwall is an unofficial project, made for fun and learning. It is not associated in any way with
+the Formula 1 companies, the FIA or any team. F1, FORMULA ONE, FORMULA 1, FIA FORMULA ONE WORLD
+CHAMPIONSHIP, GRAND PRIX and related marks are trade marks of Formula One Licensing B.V. Team
+names and colours are used only to tell the cars apart.
+
+The race data belongs to its owners and reaches pitwall through OpenF1, which is itself unofficial
+and has its own terms. The MIT licence covers pitwall's code, not that data, and the exported race
+file in `frontend/public/races/` is there only so the demo works without calling OpenF1.

@@ -7,6 +7,9 @@ import { RaceView } from './RaceView'
 /** The race file. BASE_URL keeps the path right when the app is served from a subfolder. */
 export const RACE_URL = `${import.meta.env.BASE_URL}races/monza-2024.json`
 
+/** The licence, on GitHub: the deployed app has no copy of its own. */
+export const LICENSE_URL = 'https://github.com/Ekanth-Sai/pitwall/blob/main/LICENSE'
+
 /** Where the download is: exactly one of these at a time. */
 type LoadState =
   | { readonly status: 'loading' }
@@ -54,22 +57,34 @@ export function App({ load = loadMonza }: AppProps) {
   }, [load])
 
   return (
-    <main>
-      <h1>pitwall</h1>
-      {state.status === 'loading' && <p role="status">Loading the race...</p>}
-      {state.status === 'error' && <p role="alert">Could not load the race: {state.message}</p>}
-      {state.status === 'ready' &&
-        // `pnpm perf` builds in "perf" mode; every other build drops Measured altogether
-        (import.meta.env.MODE === 'perf' ? (
-          <Measured>
+    <>
+      <main>
+        <h1>pitwall</h1>
+        {state.status === 'loading' && <p role="status">Loading the race...</p>}
+        {state.status === 'error' && <p role="alert">Could not load the race: {state.message}</p>}
+        {state.status === 'ready' &&
+          // `pnpm perf` builds in "perf" mode; every other build drops Measured altogether
+          (import.meta.env.MODE === 'perf' ? (
+            <Measured>
+              <RaceView race={state.race} />
+            </Measured>
+          ) : (
             <RaceView race={state.race} />
-          </Measured>
-        ) : (
-          <RaceView race={state.race} />
-        ))}
+          ))}
+      </main>
+      {/* outside <main>, so it's the page's footer landmark ("contentinfo") for screen readers */}
       <footer>
-        Data from <a href="https://openf1.org">OpenF1</a>. Unofficial and non-commercial.
+        <p>
+          Data from <a href="https://openf1.org">OpenF1</a>. Code under the{' '}
+          <a href={LICENSE_URL}>MIT licence</a>.
+        </p>
+        <p>
+          pitwall is unofficial and non-commercial, and is not associated in any way with the
+          Formula 1 companies, the FIA or any team. F1, FORMULA ONE, FORMULA 1, FIA FORMULA ONE
+          WORLD CHAMPIONSHIP, GRAND PRIX and related marks are trade marks of Formula One Licensing
+          B.V. Team names and colours are used only to tell the cars apart.
+        </p>
       </footer>
-    </main>
+    </>
   )
 }

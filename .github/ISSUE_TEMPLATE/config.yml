@@ -1,0 +1,6 @@
+# blank issues stay on, for the maintainer's own planning issues
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/Ekanth-Sai/pitwall/security/advisories/new
+    about: Privately, never in a public issue. See SECURITY.md.

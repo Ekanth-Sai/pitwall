@@ -3,6 +3,8 @@ name = "pitwall"
 version = "0.1.0"
 description = "A live F1 race tracker: circuit map, timing and replay, built on OpenF1 data"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Ekanth-Sai", email = "ekanthsaiy@gmail.com" }
 ]

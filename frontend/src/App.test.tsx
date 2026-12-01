@@ -140,6 +140,24 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Spa')
   })
 
+  it('stops the download when the page goes away', () => {
+    const load = vi.fn<(signal: AbortSignal) => Promise<Race>>(never)
+    const { unmount } = render(<App load={load} />)
+    const signal = load.mock.calls[0]?.[0]
+    expect(signal?.aborted).toBe(false)
+    unmount()
+    expect(signal?.aborted).toBe(true)
+  })
+
+  it('stops the old download when a newer one starts', () => {
+    const first = vi.fn<(signal: AbortSignal) => Promise<Race>>(never)
+    const second = vi.fn<(signal: AbortSignal) => Promise<Race>>(never)
+    const { rerender } = render(<App load={first} />)
+    rerender(<App load={second} />)
+    expect(first.mock.calls[0]?.[0].aborted).toBe(true)
+    expect(second.mock.calls[0]?.[0].aborted).toBe(false)
+  })
+
   it('downloads the Monza file by default', async () => {
     const fetchMock = vi.fn(() => Promise.resolve(new Response(null, { status: 404 })))
     vi.stubGlobal('fetch', fetchMock)

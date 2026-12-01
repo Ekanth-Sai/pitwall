@@ -186,6 +186,17 @@ describe('parseRace', () => {
   })
 })
 
+// a fetch that never answers, and fails the way fetch does once its signal aborts
+function hangingFetch() {
+  return vi.fn<typeof fetch>((_url, init) => {
+    return new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        reject(init.signal?.reason as Error)
+      })
+    })
+  })
+}
+
 describe('loadRace', () => {
   it('fetches and parses the file', async () => {
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(okResponse(raceJson()))
@@ -236,13 +247,17 @@ describe('loadRace', () => {
   })
 
   it('gives up after the timeout', async () => {
-    const fetchFn = vi.fn<typeof fetch>((_url, init) => {
-      return new Promise((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () => {
-          reject(init.signal?.reason as Error)
-        })
-      })
-    })
+    const fetchFn = hangingFetch()
     await expect(loadRace('/races/test.json', fetchFn, 10)).rejects.toThrow('timed out after 10 ms')
+  })
+
+  it('stops the download when cancelled', async () => {
+    const fetchFn = hangingFetch()
+    const cancel = new AbortController()
+    const loading = loadRace('/races/test.json', fetchFn, 30_000, cancel.signal)
+    expect(fetchFn.mock.calls[0]?.[1]?.signal?.aborted).toBe(false)
+    cancel.abort()
+    await expect(loading).rejects.toThrow('could not download /races/test.json: AbortError')
+    expect(fetchFn.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
   })
 })

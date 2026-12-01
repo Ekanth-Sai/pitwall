@@ -186,16 +186,22 @@ export function parseRace(data: unknown): Race {
 export const DOWNLOAD_MEASURE = 'race: download and parse'
 export const CHECK_MEASURE = 'race: check'
 
-/** Downloads and checks a race file. `fetchFn` is swappable so tests need no network. */
+/**
+ * Downloads and checks a race file. `fetchFn` is swappable so tests need no network. Aborting
+ * `cancel` stops the download, as the timeout does; the default never aborts.
+ */
 export async function loadRace(
   url: string,
   fetchFn: typeof fetch = fetch,
   timeoutMs = 30_000,
+  cancel: AbortSignal = new AbortController().signal,
 ): Promise<Race> {
   const started = performance.now()
+  // aborts at whichever comes first: the timeout, or the caller cancelling
+  const signal = AbortSignal.any([AbortSignal.timeout(timeoutMs), cancel])
   let response: Response
   try {
-    response = await fetchFn(url, { signal: AbortSignal.timeout(timeoutMs) })
+    response = await fetchFn(url, { signal })
   } catch (e) {
     const why = isTimeout(e) ? `timed out after ${String(timeoutMs)} ms` : String(e)
     throw new ReplayError(`could not download ${url}: ${why}`, { cause: e })

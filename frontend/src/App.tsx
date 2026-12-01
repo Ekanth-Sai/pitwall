@@ -14,12 +14,12 @@ type LoadState =
   | { readonly status: 'error'; readonly message: string }
 
 interface AppProps {
-  /** Fetches the race. Swappable so tests need no network. */
-  readonly load?: () => Promise<Race>
+  /** Fetches the race, and stops if `signal` aborts. Swappable so tests need no network. */
+  readonly load?: (signal: AbortSignal) => Promise<Race>
 }
 
-function loadMonza(): Promise<Race> {
-  return loadRace(RACE_URL)
+function loadMonza(signal: AbortSignal): Promise<Race> {
+  return loadRace(RACE_URL, fetch, undefined, signal)
 }
 
 function errorMessage(error: unknown): string {
@@ -33,10 +33,12 @@ export function App({ load = loadMonza }: AppProps) {
     // set to false by the cleanup below, when `load` changes or the page goes away:
     // a download that finishes after that must not overwrite newer state
     let current = true
+    // aborted by the same cleanup, so a download nobody will use stops instead of finishing
+    const controller = new AbortController()
     async function run() {
       let next: LoadState
       try {
-        next = { status: 'ready', race: await load() }
+        next = { status: 'ready', race: await load(controller.signal) }
       } catch (error) {
         next = { status: 'error', message: errorMessage(error) }
       }
@@ -47,6 +49,7 @@ export function App({ load = loadMonza }: AppProps) {
     void run()
     return () => {
       current = false
+      controller.abort()
     }
   }, [load])
 

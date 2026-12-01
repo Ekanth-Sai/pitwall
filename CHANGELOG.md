@@ -35,6 +35,12 @@ phase, patches in between. How a release is made: [docs/design/dev-pipeline.md](
   and the load's two halves, as p50/p95/max), using React's profiling build. Other builds leave
   the panel out. Frames hold 60 fps in Chrome and Firefox, with rendering at 0.3 ms per frame. See
   [docs/design/frontend.md](docs/design/frontend.md#checking-the-frame-budget-p17).
+- Open-source readiness: the [MIT licence](LICENSE); the full "unofficial, not associated with
+  Formula 1" disclaimer and trade-mark notice in the README and the app footer (now the page's
+  footer landmark, outside `<main>`); [CONTRIBUTING.md](CONTRIBUTING.md),
+  [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) (Contributor Covenant 2.1) and
+  [SECURITY.md](SECURITY.md) (private vulnerability reporting); issue forms and a pull request
+  template.
 - `PacedTransport` (requests spaced apart) and `pitwall.files.write_atomic`, shared by the cache
   and the export.
 - `frontend/`: the browser app's scaffold (Vite, React 19, TypeScript 6 in strict mode,
@@ -55,6 +61,10 @@ phase, patches in between. How a release is made: [docs/design/dev-pipeline.md](
   spaces removed. Anything else counts as no colour (grey), instead of reaching the code unchecked.
 - Dependabot no longer offers TypeScript minor or major releases (typescript-eslint doesn't support
   them yet) or `@types/node` majors (the types follow Node 22). Both move by hand.
+
+### Security
+- `main` is protected by a ruleset: changes only through pull requests with the `python`, `audit`
+  and `frontend` checks passing, squash merges only, no force pushes or deletion, and no bypass.
 
 ## [0.1.0] - 2026-11-04
 

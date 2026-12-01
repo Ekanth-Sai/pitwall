@@ -25,6 +25,8 @@ flowchart LR
 | Dependabot | Outdated Python deps, npm deps (7-day cooldown) and GitHub Actions. TypeScript's minor/major and `@types/node`'s major are ignored, security updates included: [frontend.md](frontend.md#decisions), decisions 1 and 12 | weekly PRs |
 | Secret scanning + push protection | Leaked tokens | every push |
 | `permissions: contents: read` | CI token can't write to the repo | always |
+| Ruleset on `main` (P1.8) | Unreviewed or failing changes, rewritten history: changes arrive only through PRs with green CI, squash-merged, no force pushes, no bypass ([dev-pipeline.md](dev-pipeline.md#protecting-main-p18)) | every push to `main` |
+| Private vulnerability reporting (P1.8) | Vulnerabilities disclosed in public issues: [SECURITY.md](../../SECURITY.md) sends reports to a private advisory | always |
 
 `assert` is allowed only in tests (S101): `python -O` strips asserts, so shipped code
 validates with exceptions.

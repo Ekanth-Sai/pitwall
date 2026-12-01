@@ -18,7 +18,27 @@ flowchart TD
 
 **Why both stages:** pre-commit gives fast local feedback but can be skipped
 and runs on my machine; CI runs on a clean VM from `uv.lock` and is the actual
-gate. `main` only receives CI-green merges.
+gate. `main` only receives CI-green merges, and since P1.8 GitHub enforces it (below).
+
+## Protecting `main` (P1.8)
+
+A repository ruleset named `main` (Settings → Rules) applies to the default branch:
+
+| Rule | Effect |
+|---|---|
+| Pull request required, 0 approvals, review threads resolved | No direct pushes, the maintainer's included; one maintainer, so no approval count |
+| Required checks: `python`, `audit`, `frontend` (from GitHub Actions) | A PR can't merge until all three CI jobs pass |
+| Squash merge only | One commit per PR on `main` (also the repository's merge setting) |
+| Block force pushes and deletion | `main`'s history can't be rewritten or removed |
+| Linear history | No merge commits |
+| No bypass actors | The rules bind everyone, admins included |
+
+Left out on purpose: "branch must be up to date before merging", which would make every
+Dependabot PR wait for an update and a second CI run while CI on `main` already runs after each
+merge; and CodeQL as a required check, as it already reports on every PR. Tags aren't covered, so
+releases (below) work as before.
+
+See what applies to `main` with `gh api repos/Ekanth-Sai/pitwall/rules/branches/main`.
 
 ## CI jobs
 

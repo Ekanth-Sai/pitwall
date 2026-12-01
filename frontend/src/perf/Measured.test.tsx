@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { CHECK_MEASURE, DOWNLOAD_MEASURE } from '../race/load'
@@ -9,15 +10,12 @@ beforeEach(() => {
   performance.clearMeasures()
 })
 
-// renders the panel around a paragraph; `frames(n, ms)` runs n frames, ms apart
-function setup() {
+// renders the panel around `children` (a paragraph unless given); `frames(n, ms)` runs n frames,
+// ms apart
+function setup(children: ReactNode = <p>the race</p>) {
   const fake = installFakeFrames()
   let wall = 0
-  render(
-    <Measured>
-      <p>the race</p>
-    </Measured>,
-  )
+  render(<Measured>{children}</Measured>)
   function frames(n: number, ms: number) {
     for (let k = 0; k < n; k++) {
       wall += ms
@@ -58,6 +56,21 @@ describe('Measured', () => {
     frames(REFRESH_FRAMES, 16)
     // drawn once, when it appeared
     expect(panel()).toHaveTextContent(/render: p50 \d+\.\d · p95 \d+\.\d · max \d+\.\d ms \(1\)/)
+  })
+
+  it('records how long each render took', () => {
+    // takes at least 5 ms to draw
+    function Slow() {
+      const end = performance.now() + 5
+      while (performance.now() < end) {
+        // wait
+      }
+      return <p>slow</p>
+    }
+    const { frames, panel } = setup(<Slow />)
+    frames(REFRESH_FRAMES, 16)
+    const p50 = /render: p50 (\d+\.\d)/.exec(panel().textContent)?.[1]
+    expect(Number(p50)).toBeGreaterThanOrEqual(5)
   })
 
   it('updates only once a refresh', () => {

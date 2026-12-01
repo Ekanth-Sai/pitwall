@@ -54,7 +54,7 @@ describe('Measured', () => {
   it('counts each render of what it wraps, and not its own refreshes', () => {
     const { frames, panel } = setup()
     frames(3 * REFRESH_FRAMES, 16)
-    // drawn once, when it appeared, though the panel has refreshed three times.
+    // drawn once, when it appeared, though the panel has refreshed three times
     expect(panel()).toHaveTextContent(/render: p50 \d+\.\d · p95 \d+\.\d · max \d+\.\d ms \(1\)/)
   })
 

@@ -27,7 +27,7 @@ function took(name: string): string {
 }
 
 /**
- * The numbers, refreshed every REFRESH_FRAMES frames. Its own component, so its refreshments don't
+ * The numbers, refreshed every REFRESH_FRAMES frames. Its own component, so its refreshes don't
  * draw `Measured` again: that would make the Profiler report a render of the race that never
  * happened.
  */
@@ -63,13 +63,12 @@ function Panel({ renders }: { readonly renders: FrameStats }) {
  * 10 s), and how long React took to draw `children` over their last 600 renders, which can span
  * much longer when the race is paused. Updated about once a second.
  *
- * Only for `pnpm perf`: React reports render times in a production bundle only inn its profiling
- * build, which the mode switches to.  
+ * Only for `pnpm perf`: React reports render times in a production bundle only in its profiling
+ * build, which that mode switches to.
  */
 export function Measured({ children }: { readonly children: ReactNode }) {
-  // never changes, so Measured draws only once, and the Profiler reports only `children's` renders
+  // never changes, so Measured draws only once, and the Profiler reports only `children`'s renders
   const [renders] = useState(() => new FrameStats())
-
   return (
     <>
       <Profiler

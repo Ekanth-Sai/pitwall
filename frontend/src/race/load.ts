@@ -11,7 +11,31 @@ export class ReplayError extends Error {
 const MAX_ISSUES = 5
 
 const point = z.tuple([z.number(), z.number()])
-const deltas = z.array(z.int())
+
+/**
+ * Where the first value that isn't a whole number is, or -1 if they all are. One plain loop: a race
+ * has about a million of them, and checking each with its own zod schema took most of the load.
+ */
+export function firstNonInteger(values: readonly unknown[]): number {
+  for (let i = 0; i < values.length; i++) {
+    if (!Number.isSafeInteger(values[i])) {
+      return i
+    }
+  }
+  return -1
+}
+
+// a column of integers: zod checks it's an array, the loop above checks what's in it
+const deltas = z.custom<number[]>(Array.isArray, 'expected an array').check((ctx) => {
+  const i = firstNonInteger(ctx.value)
+  if (i !== -1) {
+    ctx.issues.push({
+      code: 'custom',
+      message: `[${String(i)}] is ${String(ctx.value[i])}, not an integer`,
+      input: ctx.value,
+    })
+  }
+})
 
 const trackSchema = z.object({
   format: z.literal(1),
@@ -33,7 +57,7 @@ const carSchema = z
     team: z.string(),
     colour: z.string().regex(/^[0-9A-F]{6}$/),
     ink: z.enum(['black', 'white']),
-    t: deltas.min(1),
+    t: deltas.refine((t) => t.length > 0, 'expected at least 1 sample'),
     x: deltas,
     y: deltas,
   })

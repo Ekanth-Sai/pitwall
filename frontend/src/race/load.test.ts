@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import monza from '../../public/races/monza-2024.json?raw'
-import { CHECK_MEASURE, DOWNLOAD_MEASURE, loadRace, parseRace, ReplayError, undelta } from './load'
+import {
+  CHECK_MEASURE,
+  DOWNLOAD_MEASURE,
+  firstNonInteger,
+  loadRace,
+  parseRace,
+  ReplayError,
+  undelta,
+} from './load'
 
 // One car in the export's format, with the three samples. `changes` replaces some of its fields.
 function carJson(changes: Record<string, unknown> = {}) {
@@ -52,6 +60,23 @@ describe('undelta', () => {
 
   it('handles an empty column', () => {
     expect(undelta([])).toHaveLength(0)
+  })
+})
+
+describe('firstNonInteger', () => {
+  it('finds the first value that is not a whole number', () => {
+    expect(firstNonInteger([1, -2, 0, 3.5, 4.5])).toBe(3)
+    expect(firstNonInteger([1, '2'])).toBe(1)
+    expect(firstNonInteger([null])).toBe(0)
+  })
+
+  it('rejects whole numbers too big to be exact', () => {
+    expect(firstNonInteger([2 ** 53 - 1, 2 ** 53])).toBe(1)
+  })
+
+  it('finds nothing when every value is a whole number, or there are none', () => {
+    expect(firstNonInteger([0, -1, 2 ** 53 - 1])).toBe(-1)
+    expect(firstNonInteger([])).toBe(-1)
   })
 })
 
@@ -125,21 +150,39 @@ describe('parseRace', () => {
   })
 
   it('keeps the message short when many values are wrong', () => {
-    const many = Array.from({ length: 1000 }, () => 1.5)
-    const race = raceJson([carJson({ t: many.map(() => 1), x: many, y: many })])
+    // 10 cars, each with a bad x and a bad y: 20 problems
+    const cars = Array.from({ length: 10 }, (_, k) =>
+      carJson({ number: k + 1, x: [1.5, 0, 0], y: [0, 0, 2.5] }),
+    )
     let message = ''
     try {
-      parseRace(race)
+      parseRace(raceJson(cars))
     } catch (e) {
       message = (e as Error).message
     }
-    expect(message).toContain('(and 1995 more)')
+    expect(message).toContain('(and 15 more)')
     expect(message.length).toBeLessThan(2000)
   })
 
-  it('rejects positions that are not integers', () => {
-    const race = raceJson([carJson({ x: [1.5, 0, 0] })])
-    expect(() => parseRace(race)).toThrow(ReplayError)
+  it('says which position is not an integer, and where', () => {
+    const race = raceJson([carJson({ y: [0, 0.5, 0] })])
+    expect(() => parseRace(race)).toThrow('[1] is 0.5, not an integer')
+    expect(() => parseRace(race)).toThrow('at cars[0].y')
+  })
+
+  it('rejects a time that is not an integer', () => {
+    const race = raceJson([carJson({ t: [56, 200.5, 240] })])
+    expect(() => parseRace(race)).toThrow('[1] is 200.5, not an integer')
+  })
+
+  it('rejects a column that is not an array', () => {
+    const race = raceJson([carJson({ x: 'nope' })])
+    expect(() => parseRace(race)).toThrow('expected an array')
+  })
+
+  it('rejects a car with no samples', () => {
+    const race = raceJson([carJson({ t: [], x: [], y: [] })])
+    expect(() => parseRace(race)).toThrow('expected at least 1 sample')
   })
 })
 

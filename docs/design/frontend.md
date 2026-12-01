@@ -577,13 +577,17 @@ flowchart LR
 2. **The panel shows three lines, updated every 60 frames.**
    - *frame:* the time between two screen refreshes, from a `requestAnimationFrame` loop of its
      own that runs even while the race is paused. 16.7 ms is 60 fps; 33 ms is a dropped frame.
-   - *render:* React's `actualDuration` for the race view, per commit.
+   - *render:* React's `actualDuration` for the race view, per commit. The numbers live in a
+     `Panel` component of their own, so refreshing them doesn't draw `Measured` again; when it
+     did, the `Profiler` reported a render of the race once a second that never happened (found
+     in code review).
    - *load:* two `performance.measure` timings that `loadRace` always records, so they also show
      in the browser's Performance panel.
 
-   Each is p50, p95 and max over the last 600 values (about 10 s), held in `FrameStats`, a ring
-   buffer: memory stays the same however long the race plays. Percentiles, not averages: one
-   dropped frame in twenty is a visible stutter, and an average hides it.
+   Frames and renders are p50, p95 and max over the last 600 of each, held in `FrameStats`, a ring
+   buffer: memory stays the same however long the race plays. 600 frames is about 10 s; 600
+   renders can span much longer, as nothing renders while the race is paused. Percentiles, not
+   averages: one dropped frame in twenty is a visible stutter, and an average hides it.
 3. **Where the numbers come from.** The author's laptop in Firefox and Chrome, with and without
    Chrome's 4× CPU slowdown (roughly a mid-range phone), and headless Chrome 138 driven over the
    DevTools protocol by a script, which also recorded a 5 s trace. Firefox rounds its clock to
@@ -597,11 +601,16 @@ flowchart LR
    the first frame. Now zod checks the shape (names, types, which fields are arrays) and
    `firstNonInteger` checks each column with one plain loop, using `Number.isSafeInteger` as
    `z.int()` did. Errors got better too: `[1] is 0.5, not an integer` at `cars[0].y`, instead of
-   one "expected int" per bad value.
+   one "expected int" per bad value. The value is shown as JSON and cut to 40 characters, so a
+   broken file can't put a megabyte into the message.
 6. **A download nobody will use is cancelled.** `App`'s cleanup aborts an `AbortController`, and
-   `loadRace` combines its signal with the timeout through `AbortSignal.any`. In development
-   `StrictMode` mounts every effect twice, so the race file was downloaded and checked twice on
-   every page open; now the first is stopped.
+   `loadRace` combines its signal with the timeout, so the download stops at whichever comes
+   first. In development `StrictMode` mounts every effect twice, so the race file was downloaded
+   and checked twice on every page open; now the first is stopped. Two details from code review:
+   - The signals are combined by `either`, not `AbortSignal.any`: that needs Safari 17.4 or
+     Firefox 124, and the build still supports Safari 16.4 and Firefox 114, where the race would
+     not have loaded at all.
+   - A cancel while the body is still arriving reports "cancelled", not "not valid JSON".
 7. **Dropped frames that aren't the app's.** Chrome at real speed showed a p95 of 33 ms in one
    run at 1× and 16.8 ms at 10×, with React at 0.3 ms in both; headless Chrome never dropped a
    frame. Firefox's first run had a p95 of 33 ms; three later runs, with the same code, had 17 to
@@ -646,7 +655,7 @@ The race-file check, before and after:
 |---|---|
 | Headless trace, 5 s at 4× slowdown and 10× | main thread idle 61% (35% before; most of the gap is run-to-run variation, as the check only runs at load) |
 | Bundle | 318.72 kB JS (97.53 kB gzipped), 0.9 kB more than P1.6; the `pnpm perf` build is 337.91 kB with the profiler and the panel |
-| `pnpm check` | 173 tests, 100% coverage; mutation testing caught all 22 planted bugs in the new code, one after a test that checks the recorded render time was added |
+| `pnpm check` | 177 tests, 100% coverage; mutation testing caught all 22 planted bugs in the new code, one after a test that checks the recorded render time was added |
 
 ## Measured (P1.2, empty app)
 

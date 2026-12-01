@@ -25,13 +25,22 @@ export function firstNonInteger(values: readonly unknown[]): number {
   return -1
 }
 
+/**
+ * A value as JSON, cut to 40 characters: a broken file can hold a megabyte where a number was. It
+ * came from JSON.parse, so it always has a JSON form.
+ */
+function shortJson(value: unknown): string {
+  const json = JSON.stringify(value)
+  return json.length > 40 ? `${json.slice(0, 40)}...` : json
+}
+
 // a column of integers: zod checks it's an array, the loop above checks what's in it
 const deltas = z.custom<number[]>(Array.isArray, 'expected an array').check((ctx) => {
   const i = firstNonInteger(ctx.value)
   if (i !== -1) {
     ctx.issues.push({
       code: 'custom',
-      message: `[${String(i)}] is ${String(ctx.value[i])}, not an integer`,
+      message: `[${String(i)}] is ${shortJson(ctx.value[i])}, not an integer`,
       input: ctx.value,
     })
   }
@@ -187,6 +196,24 @@ export const DOWNLOAD_MEASURE = 'race: download and parse'
 export const CHECK_MEASURE = 'race: check'
 
 /**
+ * A signal that aborts as soon as either of two does, with that one's reason. AbortSignal.any does
+ * this, but Safari before 17.4 and Firefox before 124, which the build still supports, lack it.
+ */
+export function either(a: AbortSignal, b: AbortSignal): AbortSignal {
+  const both = new AbortController()
+  for (const signal of [a, b]) {
+    if (signal.aborted) {
+      both.abort(signal.reason)
+      break
+    }
+    signal.addEventListener('abort', () => {
+      both.abort(signal.reason)
+    })
+  }
+  return both.signal
+}
+
+/**
  * Downloads and checks a race file. `fetchFn` is swappable so tests need no network. Aborting
  * `cancel` stops the download, as the timeout does; the default never aborts.
  */
@@ -198,13 +225,15 @@ export async function loadRace(
 ): Promise<Race> {
   const started = performance.now()
   // aborts at whichever comes first: the timeout, or the caller cancelling
-  const signal = AbortSignal.any([AbortSignal.timeout(timeoutMs), cancel])
+  const signal = either(AbortSignal.timeout(timeoutMs), cancel)
+  // why the download stopped, in words; anything else is described as it is
+  const why = (e: unknown) =>
+    isTimeout(e) ? `timed out after ${String(timeoutMs)} ms` : cancel.aborted ? 'cancelled' : null
   let response: Response
   try {
     response = await fetchFn(url, { signal })
   } catch (e) {
-    const why = isTimeout(e) ? `timed out after ${String(timeoutMs)} ms` : String(e)
-    throw new ReplayError(`could not download ${url}: ${why}`, { cause: e })
+    throw new ReplayError(`could not download ${url}: ${why(e) ?? String(e)}`, { cause: e })
   }
   if (!response.ok) {
     throw new ReplayError(`could not download ${url}: HTTP ${String(response.status)}`)
@@ -213,11 +242,11 @@ export async function loadRace(
   try {
     data = await response.json()
   } catch (e) {
-    // the timeout also covers reading the body, which can be slow on a slow connection
-    if (isTimeout(e)) {
-      throw new ReplayError(`could not download ${url}: timed out after ${String(timeoutMs)} ms`, {
-        cause: e,
-      })
+    // the timeout and the cancel also cover reading the body, which can be slow on a slow
+    // connection; only a body that arrived whole and still fails to parse is bad JSON
+    const stopped = why(e)
+    if (stopped !== null) {
+      throw new ReplayError(`could not download ${url}: ${stopped}`, { cause: e })
     }
     throw new ReplayError(`${url} is not valid JSON`, { cause: e })
   }

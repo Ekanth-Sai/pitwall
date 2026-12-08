@@ -174,7 +174,8 @@ Planned is the sum of the sprint's estimates. Actual is filled in at the Sunday 
 | W2 (Nov 9–15) | 12 h | 7.3 h (logged) | P1.3 (#177); P1.4a committed, P1.4b started | W2's own steps already done; pulled in P1.3 (6 h) and P1.4 (6 h) from W4; review held a day late (Nov 16) |
 | W3 (Nov 16–22) | 13 h | 3.1 h (logged) | P1.4 (#182), closing #19 and #178–#180; P1.5a committed | every step due by W4 merged, about 2 weeks early; P1.6 not started; review held a day late (Nov 23) |
 | W4 (Nov 23–29) | 7 h (9 h with stretch) | 7.2 h (logged) | P1.5 (#189), closing #20; P1.6 (#194), closing #21 and its sub-issues | goal met by Nov 24; stretch not started; review held a day late (Nov 30) |
-| W5 (Nov 30 – Dec 6) | 8 h (11 h with stretch) | | | P1.7 (4 h); pull in P1.8 open-source readiness (4 h, MIT) from W6; stretch: P1.9 deploy (3 h, now Vercel) from W6 |
+| W5 (Nov 30 – Dec 6) | 8 h (11 h with stretch) | 5.4 h (logged) | P1.7 (#203), closing #22 and #198; P1.8 (#208), closing #23 and #204 | goal met on Dec 1; stretch not started; P1.11, P1.9, P1.10 and P1.R pulled in on Dec 3 but not started; review held a day late (Dec 7) |
+| W6 (Dec 7–13) | 8.5 h | | | P1.11 car key (0.5 h); P1.9 Vercel deploy (3 h); P1.10 Phase 1 write-up (4 h); P1.R v0.2.0 (1 h); the three Dependabot PRs (#209–#211) |
 
 ### Retros
 
@@ -239,3 +240,25 @@ Planned is the sum of the sprint's estimates. Actual is filled in at the Sunday 
   disclaimer. P1.9 deploys to Vercel instead of GitHub Pages: a preview per PR, real security
   headers (CSP) from `vercel.json`, and no `/pitwall/` base path. Issue #24 and this page's wording
   change when P1.9 starts.
+
+**W5** (Dec 7, a day late)
+- **Keep:** measuring before fixing. The guess was React's per-frame render, but the frame stats put
+  render p95 at 0.3 ms; the real cost was the race-file check at load (407 ms to 22 ms in Firefox,
+  399 ms to 72 ms in Chrome). Running the numbers in a second browser showed Firefox's frame-time
+  spikes were its coarse clock, not stutter. Mutation testing again found a gap: the render count
+  survived `add(0)` until a slow-render test was added.
+- **Stop:** fitting the week into one day. Dec 1 had 4.6 h of the 5.4 h, and nothing was logged on
+  the other six days, even after four steps were pulled in on Dec 3. Pulling work in grew the plan,
+  not the hours. Also the fourth late review in a row: every Phase 1 review has been on a Monday.
+- **Try:** hold the review on Monday on purpose, as the week's first session, instead of planning
+  for a Sunday that keeps slipping (to confirm). On office-heavy weeks, aim for short sessions on
+  three days (about 45 min each) rather than one long one, and pull work in only after the week's
+  own goal is met *and* there are hours left.
+- **Velocity:** 5.4 h of 8 h planned (67%), under 80% after W4's 103%; one sprint, so no
+  re-forecast. About 8.5 h of Phase 1 is left (P1.11 0.5, P1.9 3, P1.10 4, P1.R 1), all due Dec 13.
+  At W5's pace that's tight. If it slips, the write-up and release move a few days and Phase 2's
+  first step (P2.1, design diagrams) absorbs it; the Phase 1 review on Dec 13 decides.
+- **Calibration:** P1.7 took about 4.5 h against 4 h. P1.8 took under an hour of typing against
+  4 h, because nearly all of it was docs and settings, which Claude writes; its estimate was for
+  the old "type everything" workflow. Estimates for docs-heavy steps (P1.10) can be read as
+  Claude's time more than the user's.

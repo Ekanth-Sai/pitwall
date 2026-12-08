@@ -52,7 +52,7 @@ const trackSchema = z.object({
   bounds: z
     .tuple([z.number(), z.number(), z.number(), z.number()])
     .refine(([minX, minY, maxX, maxY]) => minX < maxX && minY < maxY, {
-      message: 'bounds must be [minX, minY, maxX, maxY] with min below max',
+      error: 'bounds must be [minX, minY, maxX, maxY] with min below max',
     }),
   circuit: z.array(point).min(3),
   pit_lane: z.array(point).min(2).nullable(),
@@ -71,11 +71,11 @@ const carSchema = z
     y: deltas,
   })
   .refine((car) => car.x.length === car.t.length && car.y.length === car.t.length, {
-    message: 't, x and y must have the same length',
+    error: 't, x and y must have the same length',
   })
   // t[0] is the first time itself, the rest are steps between samples
   .refine((car) => car.t.every((dt, i) => (i === 0 ? dt >= 0 : dt > 0)), {
-    message: 'times must start at 0 or later and strictly increase',
+    error: 'times must start at 0 or later and strictly increase',
   })
 
 const raceSchema = z
@@ -89,11 +89,11 @@ const raceSchema = z
     cars: z.array(carSchema).min(1),
   })
   .refine((race) => new Set(race.cars.map((car) => car.number)).size === race.cars.length, {
-    message: 'car numbers must be unique',
+    error: 'car numbers must be unique',
     path: ['cars'],
   })
   .refine((race) => race.cars.every((car) => sum(car.t) <= race.duration_ms), {
-    message: 'every sample must be within duration_ms',
+    error: 'every sample must be within duration_ms',
     path: ['cars'],
   })
 

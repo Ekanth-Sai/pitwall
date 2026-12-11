@@ -60,7 +60,8 @@ frontend/
     ├── track/
     │   ├── projection.ts world coordinates (decimetres, y up) to SVG coordinates
     │   ├── TrackMap.tsx  the circuit and the dashed pit lane
-    │   └── CarDot.tsx    one car: team colour, number in the ink colour
+    │   ├── CarDot.tsx    one car: team colour, number in the ink colour
+    │   └── CarKey.tsx    the list of every car beside the map
     └── test/
         ├── setup.ts      runs before every test file
         └── frames.ts     FakeFrames: screen refreshes a test steps by hand
@@ -656,6 +657,31 @@ The race-file check, before and after:
 | Headless trace, 5 s at 4× slowdown and 10× | main thread idle 61% (35% before; most of the gap is run-to-run variation, as the check only runs at load) |
 | Bundle | 318.72 kB JS (97.53 kB gzipped), 0.9 kB more than P1.6; the `pnpm perf` build is 337.91 kB with the profiler and the panel |
 | `pnpm check` | 177 tests, 100% coverage; mutation testing caught all 22 planted bugs in the new code, one after a test that checks the recorded render time was added |
+
+## The car key (P1.11)
+
+The map shows numbers only, so without hovering it doesn't say who is who. `CarKey` lists every
+car: its swatch (number in the ink colour on the team colour, the same as its dot) and the
+driver's three-letter code.
+
+```mermaid
+flowchart LR
+    R["RaceView"] --> M["TrackMap and CarDots<br/>move every frame"]
+    R --> K["CarKey<br/>race.cars"]
+```
+
+- **Every car, always.** The key takes `race.cars`, not the cars currently drawn, so it doesn't
+  jump about when a car retires or hasn't sent its first sample.
+- **By car number**, sorting a copy: the array belongs to the race. Not `toSorted`, which
+  Firefox 114 (still in the build target) doesn't have.
+- **Drawn once.** `CarKey` is memoised, so the per-frame redraw of the map skips it.
+- **Accessibility.** The list is named "Cars" (with `role="list"`, which Safari needs once the
+  bullets are gone). Screen readers get one hidden sentence per car; the visible text and its
+  tooltip are hidden from them, so nothing is read twice.
+- **Known gap.** The full name and team are only in the tooltip and the screen-reader text, so on
+  a touch screen the team shows by colour alone. P5.9 (mobile and accessibility) picks this up.
+- **Layout.** A grid puts the key beside the map from 900 px and below it on narrower screens. The
+  map's column is `minmax(0, 1fr)`, so the SVG shrinks instead of widening the page.
 
 ## Measured (P1.2, empty app)
 

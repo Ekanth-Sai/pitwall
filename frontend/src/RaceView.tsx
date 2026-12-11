@@ -7,6 +7,7 @@ import { catmullRom } from './replay/interpolate'
 import type { Now } from './replay/clock'
 import { usePlayback } from './replay/usePlayback'
 import { CarDot } from './track/CarDot'
+import { CarKey } from './track/CarKey'
 import { Projection } from './track/projection'
 import { TrackMap } from './track/TrackMap'
 
@@ -43,16 +44,19 @@ export function RaceView({ race, now = wallTime }: RaceViewProps) {
         onPlayPause={playback.playPause}
         onSpeed={playback.setSpeed}
       />
-      <TrackMap track={race.track} projection={projection}>
-        {cars.map(({ car, track }) => {
-          const position = track.positionAt(playback.time)
-          if (position === null) {
-            return null
-          }
-          const [x, y] = projection.project(...position)
-          return <CarDot key={car.number} car={car} x={x} y={y} />
-        })}
-      </TrackMap>
+      <div className="race-layout">
+        <TrackMap track={race.track} projection={projection}>
+          {cars.map(({ car, track }) => {
+            const position = track.positionAt(playback.time)
+            if (position === null) {
+              return null
+            }
+            const [x, y] = projection.project(...position)
+            return <CarDot key={car.number} car={car} x={x} y={y} />
+          })}
+        </TrackMap>
+        <CarKey cars={race.cars} />
+      </div>
     </section>
   )
 }

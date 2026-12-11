@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import type { Car, Track } from '../race/load'
 import { CarDot } from './CarDot'
+import { CarKey } from './CarKey'
 import { Projection } from './projection'
 import { TrackMap } from './TrackMap'
 
@@ -92,5 +93,71 @@ describe('CarDot', () => {
   it('names the driver on hover', () => {
     const { container } = renderDot()
     expect(container.querySelector('title')).toHaveTextContent('LEC: Charles LECLERC, Ferrari')
+  })
+})
+
+describe('CarKey', () => {
+  const ver: Car = {
+    ...car,
+    number: 1,
+    acronym: 'VER',
+    name: 'MAX VERSTAPPEN',
+    team: 'Red Bull Racing',
+    colour: '#3671C6',
+    ink: 'white',
+  }
+  const nor: Car = {
+    ...car,
+    number: 4,
+    acronym: 'NOR',
+    name: 'Lando NORRIS',
+    team: 'McLaren',
+    colour: '#FF8000',
+    ink: 'black',
+  }
+
+  it('lists every car by number, whatever order the race file has them in', () => {
+    render(<CarKey cars={[car, nor, ver]} />)
+    const numbers = screen
+      .getAllByRole('listitem')
+      .map((row) => row.querySelector('.swatch')?.textContent)
+    expect(numbers).toEqual(['1', '4', '16'])
+  })
+
+  it("leaves the race file's order alone", () => {
+    const cars = [car, nor, ver]
+    render(<CarKey cars={cars} />)
+    expect(cars).toEqual([car, nor, ver])
+  })
+
+  it("shows each driver's code after their number", () => {
+    render(<CarKey cars={[nor]} />)
+    expect(screen.getByRole('listitem')).toHaveTextContent(/^4 NOR/)
+  })
+
+  it('draws the number in the ink colour on the team colour, like the dot on the map', () => {
+    render(<CarKey cars={[nor]} />)
+    const swatch = screen.getByText('4')
+    expect(swatch).toHaveStyle('background-color: #FF8000')
+    // toHaveStyle doesn't turn the name 'black' into rgb(), so check the style itself
+    expect(swatch.style.color).toBe('black')
+  })
+
+  it('names the list, and shows the full name and team on hover', () => {
+    render(<CarKey cars={[nor]} />)
+    const list = screen.getByRole('list', { name: 'Cars' })
+    // spelled out for Safari, so the implicit role isn't enough
+    expect(list).toHaveAttribute('role', 'list')
+    const row = within(list).getByRole('listitem')
+    expect(row.querySelector('[title]')).toHaveAttribute('title', 'Lando NORRIS, McLaren')
+  })
+
+  it('gives screen readers one sentence per car, not the visible text and the tooltip too', () => {
+    render(<CarKey cars={[nor]} />)
+    expect(screen.getByText('4 NOR: Lando NORRIS, McLaren')).toHaveClass('visually-hidden')
+    expect(screen.getByRole('listitem').querySelector('[title]')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
   })
 })

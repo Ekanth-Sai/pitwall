@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
@@ -73,6 +73,12 @@ function at(x: number, y: number): string {
 }
 
 describe('RaceView', () => {
+  it('lists every car in the key, even one not on track yet', () => {
+    setup()
+    const key = screen.getByRole('list', { name: 'Cars' })
+    expect(within(key).getAllByRole('listitem')).toHaveLength(2)
+  })
+
   it('starts at the beginning of the race', () => {
     const { drawn } = setup()
     expect(drawn()).toEqual(new Map([['1', at(0, 0)]]))

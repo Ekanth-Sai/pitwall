@@ -50,6 +50,9 @@ phase, patches in between. How a release is made: [docs/design/dev-pipeline.md](
   [docs/design/frontend.md](docs/design/frontend.md).
 - `docs/design/track.md`: OpenF1's axes, a sample, "no fix" at `(0, 0)` and the distance maths,
   worked through on real data, with a new figure (`track_axes.png`).
+- A key beside the map (below it on narrow screens) lists all 20 cars by number: the team-colour
+  swatch and the driver's code, with the full name and team on hover and for screen readers. See
+  [docs/design/frontend.md](docs/design/frontend.md#the-car-key-p111).
 
 ### Changed
 - The race file loads faster: its integers are checked with one loop per column instead of one zod

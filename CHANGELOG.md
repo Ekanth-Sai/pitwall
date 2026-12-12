@@ -55,7 +55,9 @@ phase, patches in between. How a release is made: [docs/design/dev-pipeline.md](
   [docs/design/frontend.md](docs/design/frontend.md#the-car-key-p111).
 - The demo deploys to Vercel from GitHub Actions, only after every check passes: production from
   `main`, a preview for each pull request from this repo. Security headers come from
-  `frontend/vercel.json`. See [docs/design/frontend.md](docs/design/frontend.md#deploying-p19).
+  `frontend/vercel.json`. Live at [pitwall-tan.vercel.app](https://pitwall-tan.vercel.app); the race file
+  downloads as 1.03 MB (Brotli). See
+  [docs/design/frontend.md](docs/design/frontend.md#deploying-p19).
 
 ### Changed
 - The race file loads faster: its integers are checked with one loop per column instead of one zod

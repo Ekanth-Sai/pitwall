@@ -714,12 +714,26 @@ sequenceDiagram
 | `Cache-Control` on `/assets/` | a year, `immutable` | Vite puts a hash in every asset's name, so a new build means new names |
 | `Cache-Control` on `/races/` | an hour, then check | The race file keeps its name when it's re-exported |
 
-Two things worth knowing:
+Production is [pitwall-tan.vercel.app](https://pitwall-tan.vercel.app) (`pitwall.vercel.app`
+belongs to someone else, so Vercel added a suffix).
+
+Things worth knowing:
+
+- **A project's first deploy always goes to production**, whatever the command says. The very
+  first run (from PR #219) became production; every later preview stays a preview.
 
 - **Team colours aren't inline styles.** React sets `style={{ ... }}` through the DOM
   (`element.style`), which a CSP doesn't block, so `style-src 'self'` with no `'unsafe-inline'` is
   enough.
 - **Previews are behind Vercel's login** (its default Deployment Protection); production is public.
+
+### Measured (production, Dec 12)
+
+| | |
+|---|---|
+| Race file, 4.08 MB raw | served as Brotli: 1.03 MB, 0.16 s from Hyderabad (gzip would be 1.37 MB, 0.28 s) |
+| Build and deploy in CI | about 4 s to build, about 30 s for the whole `deploy` job |
+| Headless Chrome on production | 20 cars and 20 key rows drawn, no console errors, no CSP violations |
 
 ## Measured (P1.2, empty app)
 

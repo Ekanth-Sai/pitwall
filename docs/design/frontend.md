@@ -706,7 +706,7 @@ sequenceDiagram
 
 | Header | Value | Why |
 |---|---|---|
-| `Content-Security-Policy` | `default-src 'none'`; scripts, styles, images and `fetch` from `'self'`; `base-uri`, `form-action` and `frame-ancestors` `'none'` | The page loads nothing from other sites, so anything else is an attack. Checked against the real build in Chrome: no violations. Firefox and Safari not tested yet |
+| `Content-Security-Policy` | `default-src 'none'`; scripts, styles, images and `fetch` from `'self'`; `base-uri`, `form-action` and `frame-ancestors` `'none'` | The page loads nothing from other sites, so anything else is an attack. Checked against the real build in Chrome and Firefox: no violations (the car key's swatches draw in both). Safari not tested yet |
 | `X-Content-Type-Options` | `nosniff` | A file is only ever run as the type it's served as |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | Other sites see at most our origin |
 | `Permissions-Policy` | camera, microphone, location, payment and USB off | Nothing on the page needs them |
@@ -733,6 +733,7 @@ Things worth knowing:
 | Race file, 4.08 MB raw | served as Brotli: 1.03 MB, 0.16 s from Hyderabad (gzip would be 1.37 MB, 0.28 s) |
 | Build and deploy in CI | about 4 s to build, about 30 s for the whole `deploy` job |
 | Headless Chrome on production | 20 cars and 20 key rows drawn, no console errors, no CSP violations |
+| Firefox on production | the same page, the swatches coloured, playing at 10× |
 
 ## Measured (P1.2, empty app)
 

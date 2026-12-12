@@ -624,8 +624,8 @@ flowchart LR
    nothing for it to improve.
 9. **Left for later:**
    - *P1.9 (deploy):* "download and parse" is now the largest load cost, 0.5 to 0.8 s locally,
-     mostly reading 4 MB. Vercel serves it compressed (1.27 MB gzip); measure again there before changing
-     anything.
+     mostly reading 4 MB. Vercel serves it compressed (1.27 MB gzip); measure again there before
+     changing anything.
    - *P5.11 (perf review with every panel):* `positionAt`'s per-frame neighbour checks and
      `catmullRom`'s small arrays (about 10 µs a frame, P1.6) stay until a profile says otherwise.
 

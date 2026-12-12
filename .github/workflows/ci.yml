@@ -81,7 +81,8 @@ jobs:
 
   # Deploys the frontend to Vercel, only once every check above has passed: production from a push
   # to main, a preview for a pull request from this repo. Forks and Dependabot get no secrets, so
-  # their pull requests are skipped rather than failing. The build runs here, not on Vercel (--prebuilt).
+  # their pull requests are skipped rather than failing. The build runs here, not on Vercel
+  # (--prebuilt).
   deploy:
     needs: [python, audit, frontend]
     if: >-

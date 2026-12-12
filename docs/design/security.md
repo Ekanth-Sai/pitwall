@@ -26,6 +26,8 @@ flowchart LR
 | Secret scanning + push protection | Leaked tokens | every push |
 | `permissions: contents: read` | CI token can't write to the repo | always |
 | Ruleset on `main` (P1.8) | Unreviewed or failing changes, rewritten history: changes arrive only through PRs with green CI, squash-merged, no force pushes, no bypass ([dev-pipeline.md](dev-pipeline.md#protecting-main-p18)) | every push to `main` |
+| Deploy only from CI (P1.9) | A broken or unchecked build going live: the Vercel project isn't connected to Git, and the `deploy` job runs only after every check passes. Forks' pull requests get no secrets, so they can't deploy | every push to `main`, and pull requests from this repo |
+| Security headers (P1.9) | Injected scripts, clickjacking, MIME sniffing: a strict CSP (`default-src 'none'`, scripts, styles, images and data from our own origin only, `frame-ancestors 'none'`), `nosniff`, a referrer policy, and camera, microphone and location turned off ([frontend.md](frontend.md#deploying-p19)) | every response from the demo |
 | Private vulnerability reporting (P1.8) | Vulnerabilities disclosed in public issues: [SECURITY.md](../../SECURITY.md) sends reports to a private advisory | always |
 
 `assert` is allowed only in tests (S101): `python -O` strips asserts, so shipped code
@@ -33,6 +35,17 @@ validates with exceptions.
 
 The weekly scheduled run matters because a CVE can be published against a dependency
 that hasn't changed; without it, nothing would notice until the next PR.
+
+## Deploy secrets (P1.9)
+
+| Secret | What it is | Renew |
+|---|---|---|
+| `VERCEL_TOKEN` | Vercel access token `pitwall-github-actions`; can deploy to any project in the Hobby account | expires after 1 year (Dec 2027): make a new one and replace the secret |
+| `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | Which account and project to deploy to; identifiers, not credentials | never |
+
+The CLI reads the token from the environment, so it never appears on a command line or in logs.
+If it leaks, delete it in Vercel's token settings at once: the old deployments stay up, and
+nothing else in the account needs it.
 
 ## Threat model
 

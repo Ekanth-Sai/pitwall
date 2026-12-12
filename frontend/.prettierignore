@@ -1,5 +1,6 @@
 dist/
 dist-perf/
+.vercel/
 coverage/
 public/races/
 pnpm-lock.yaml

@@ -683,6 +683,44 @@ flowchart LR
 - **Layout.** A grid puts the key beside the map from 900 px and below it on narrower screens. The
   map's column is `minmax(0, 1fr)`, so the SVG shrinks instead of widening the page.
 
+## Deploying (P1.9)
+
+The demo is a static site on Vercel. GitHub Actions builds and deploys it, after the checks pass
+([dev-pipeline.md](dev-pipeline.md#ci-jobs)); the Vercel project isn't connected to Git.
+
+```mermaid
+sequenceDiagram
+    participant G as GitHub Actions
+    participant V as Vercel
+    participant B as Browser
+    G->>G: python, audit, frontend pass
+    G->>V: vercel pull (project settings)
+    G->>G: vercel build (pnpm install, pnpm build)
+    G->>V: vercel deploy --prebuilt
+    B->>V: GET /
+    V-->>B: index.html, with the CSP and other headers
+    B->>V: GET /assets/*.js, /races/monza-2024.json (gzipped)
+```
+
+`frontend/vercel.json` holds the build settings (install, build, `dist/`) and the headers:
+
+| Header | Value | Why |
+|---|---|---|
+| `Content-Security-Policy` | `default-src 'none'`; scripts, styles, images and `fetch` from `'self'`; `base-uri`, `form-action` and `frame-ancestors` `'none'` | The page loads nothing from other sites, so anything else is an attack. Checked against the real build in Chrome: no violations |
+| `X-Content-Type-Options` | `nosniff` | A file is only ever run as the type it's served as |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Other sites see at most our origin |
+| `Permissions-Policy` | camera, microphone, location, payment and USB off | Nothing on the page needs them |
+| `Cross-Origin-Opener-Policy` | `same-origin` | Another site's window can't reach this one |
+| `Cache-Control` on `/assets/` | a year, `immutable` | Vite puts a hash in every asset's name, so a new build means new names |
+| `Cache-Control` on `/races/` | an hour, then check | The race file keeps its name when it's re-exported |
+
+Two things worth knowing:
+
+- **Team colours aren't inline styles.** React sets `style={{ ... }}` through the DOM
+  (`element.style`), which a CSP doesn't block, so `style-src 'self'` with no `'unsafe-inline'` is
+  enough.
+- **Previews are behind Vercel's login** (its default Deployment Protection); production is public.
+
 ## Measured (P1.2, empty app)
 
 | | |

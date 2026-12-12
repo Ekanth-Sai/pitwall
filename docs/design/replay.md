@@ -68,8 +68,8 @@ file to be committed by mistake.
 2. **Integers and deltas, not floats.** OpenF1 positions are integers, and times are rounded to
    1 ms, far below the 240 ms spacing. Deltas make the file 4.08 MB instead of 6.54 MB with
    absolute values.
-3. **One JSON file, not a binary format.** It's readable and diffable, and gzip on Vercel
-   takes it to about 31% of its size. A binary format waits until it's measured to matter.
+3. **One JSON file, not a binary format.** It's readable and diffable, and Brotli on Vercel
+   takes it to about 25% of its size (gzip, the fallback, about a third). A binary format waits until it's measured to matter.
 4. **The file is committed** (`frontend/public/races/`), so deploys never call OpenF1. It's marked
    `linguist-generated` in `.gitattributes`, so GitHub leaves it out of diffs and language stats.
 5. **A time column per car, not one shared.** In this race all 20 cars share the same 17,699

@@ -624,8 +624,8 @@ flowchart LR
    nothing for it to improve.
 9. **Left for later:**
    - *P1.9 (deploy):* "download and parse" is now the largest load cost, 0.5 to 0.8 s locally,
-     mostly reading 4 MB. Vercel serves it gzipped (1.27 MB); measure again there before changing
-     anything.
+     mostly reading 4 MB. Vercel serves it compressed (1.27 MB gzip); measure again there before
+     changing anything.
    - *P5.11 (perf review with every panel):* `positionAt`'s per-frame neighbour checks and
      `catmullRom`'s small arrays (about 10 µs a frame, P1.6) stay until a profile says otherwise.
 
@@ -682,6 +682,58 @@ flowchart LR
   a touch screen the team shows by colour alone. P5.9 (mobile and accessibility) picks this up.
 - **Layout.** A grid puts the key beside the map from 900 px and below it on narrower screens. The
   map's column is `minmax(0, 1fr)`, so the SVG shrinks instead of widening the page.
+
+## Deploying (P1.9)
+
+The demo is a static site on Vercel. GitHub Actions builds and deploys it, after the checks pass
+([dev-pipeline.md](dev-pipeline.md#ci-jobs)); the Vercel project isn't connected to Git.
+
+```mermaid
+sequenceDiagram
+    participant G as GitHub Actions
+    participant V as Vercel
+    participant B as Browser
+    G->>G: python, audit, frontend pass
+    G->>V: vercel pull (project settings)
+    G->>G: vercel build (pnpm install, pnpm build)
+    G->>V: vercel deploy --prebuilt
+    B->>V: GET /
+    V-->>B: index.html, with the CSP and other headers
+    B->>V: GET /assets/*.js, /races/monza-2024.json (Brotli)
+```
+
+`frontend/vercel.json` holds the build settings (install, build, `dist/`) and the headers:
+
+| Header | Value | Why |
+|---|---|---|
+| `Content-Security-Policy` | `default-src 'none'`; scripts, styles, images and `fetch` from `'self'`; `base-uri`, `form-action` and `frame-ancestors` `'none'` | The page loads nothing from other sites, so anything else is an attack. Checked against the real build in Chrome and Firefox: no violations (the car key's swatches draw in both). Safari not tested yet |
+| `X-Content-Type-Options` | `nosniff` | A file is only ever run as the type it's served as |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Other sites see at most our origin |
+| `Permissions-Policy` | camera, microphone, location, payment and USB off | Nothing on the page needs them |
+| `Cross-Origin-Opener-Policy` | `same-origin` | Another site's window can't reach this one |
+| `Cache-Control` on `/assets/` | a year, `immutable` | Vite puts a hash in every asset's name, so a new build means new names |
+| `Cache-Control` on `/races/` | check on every load (`max-age=0`, `must-revalidate`) | The race file keeps its name when it's re-exported, so a returning visitor must not pair a new build with an old file. The server answers 304 if it hasn't changed, so the 1 MB isn't downloaded again |
+
+Production is [pitwall-tan.vercel.app](https://pitwall-tan.vercel.app) (`pitwall.vercel.app`
+belongs to someone else, so Vercel added a suffix).
+
+Things worth knowing:
+
+- **A project's first deploy always goes to production**, whatever the command says. The very
+  first run (from PR #219) became production; every later preview stays a preview.
+- **Team colours aren't inline styles.** React sets `style={{ ... }}` through the DOM
+  (`element.style`), which a CSP doesn't block, so `style-src 'self'` with no `'unsafe-inline'` is
+  enough.
+- **Previews are behind Vercel's login** (its default Deployment Protection); production is public.
+
+### Measured (production, Dec 12)
+
+| | |
+|---|---|
+| Race file, 4.08 MB raw | served as Brotli: 1.03 MB, 0.16 s from Hyderabad (gzip would be 1.37 MB, 0.28 s) |
+| Build and deploy in CI | about 4 s to build, about 30 s for the whole `deploy` job |
+| Headless Chrome on production | 20 cars and 20 key rows drawn, no console errors, no CSP violations |
+| Firefox on production | the same page, the swatches coloured, playing at 10× |
 
 ## Measured (P1.2, empty app)
 

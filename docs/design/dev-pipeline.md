@@ -53,6 +53,22 @@ See what applies to `main` with `gh api repos/Ekanth-Sai/pitwall/rules/branches/
 | `python` | `uv sync --locked`, ruff format and check, mypy strict, pytest with the 85% coverage gate |
 | `audit` | `pip-audit` over the locked Python dependencies |
 | `frontend` (P1.2) | pnpm from `packageManager`, Node from `.nvmrc`, `pnpm install --frozen-lockfile`, `pnpm check` (Prettier, ESLint, `tsc`, Vitest with the 85% gate), `pnpm build`, `pnpm audit --prod` |
+| `deploy` (P1.9) | Only after the three jobs above pass. Vercel CLI 67.0.0 (pinned): `vercel pull`, `vercel build`, `vercel deploy --prebuilt`. A push to `main` goes to production; a pull request from this repo gets a preview, its URL in the job summary and on the PR's environment. Skipped for forks and the Monday run |
+
+```mermaid
+flowchart LR
+    A["python"] --> D{"all green?"}
+    B["audit"] --> D
+    C["frontend"] --> D
+    D -- "push to main" --> P["deploy: production"]
+    D -- "pull request from this repo" --> V["deploy: preview"]
+    D -- "fork, or the Monday run" --> S["no deploy"]
+```
+
+Vercel never builds on its own: the project isn't connected to Git, so a deploy can only come
+from this job, after the checks. The build settings and the security headers are in
+[`frontend/vercel.json`](../../frontend/vercel.json); see
+[frontend.md](frontend.md#deploying-p19).
 
 The workflow also runs every Monday, so a new CVE in an unchanged dependency still turns CI red.
 The frontend's tools and choices: [frontend.md](frontend.md).

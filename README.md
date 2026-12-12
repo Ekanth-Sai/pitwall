@@ -4,6 +4,9 @@ A live F1 race tracker, built step by step: every car on a circuit map in its te
 timing, replay and, later, calibrated predictions. Unofficial and non-commercial; not associated
 with Formula 1 or the FIA.
 
+**Demo:** [pitwall-tan.vercel.app](https://pitwall-tan.vercel.app), the 2024 Italian Grand Prix
+replayed in the browser.
+
 ![Monza 2024 race: 20 team-coloured cars on the circuit outline](docs/figures/phase0_field.png)
 
 **Status:** Phase 0 of 12 (v0.1.0): the data layer and the track outline. The next phase replays a

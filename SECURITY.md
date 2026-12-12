@@ -31,7 +31,7 @@ In scope:
 
 - the code in this repository: the Python package (`src/pitwall/`), its scripts, the frontend
   (`frontend/`) and the CI workflows (`.github/`);
-- the public demo, once it is deployed (P1.9).
+- the public demo, [pitwall-tan.vercel.app](https://pitwall-tan.vercel.app).
 
 Out of scope, so please report them to their owners:
 

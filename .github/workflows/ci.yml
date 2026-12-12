@@ -78,3 +78,72 @@ jobs:
 
       - name: Audit runtime dependencies for known vulnerabilities
         run: pnpm audit --prod
+
+  # Deploys the frontend to Vercel, only once every check above has passed: production from a push
+  # to main, a preview for a pull request from this repo. Forks and Dependabot get no secrets, so
+  # their pull requests are skipped rather than failing. The build runs here, not on Vercel
+  # (--prebuilt).
+  deploy:
+    needs: [python, audit, frontend]
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' &&
+       github.actor != 'dependabot[bot]' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ github.event_name == 'push' && 'production' || 'preview' }}
+      url: ${{ steps.deploy.outputs.url }}
+    # one deploy per branch at a time, and never cut one off halfway
+    concurrency:
+      group: deploy-${{ github.ref }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      TARGET: ${{ github.event_name == 'push' && 'production' || 'preview' }}
+      PROD: ${{ github.event_name == 'push' && '--prod' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      # pinned: a new CLI release can change how builds or deploys behave
+      - name: Install the Vercel CLI
+        run: npm install --global vercel@67.0.0
+
+      # the secrets are on the two steps that talk to Vercel only, not on the build, which runs
+      # this branch's own dependencies and config; the CLI reads them itself, so the token never
+      # appears on a command line
+      - name: Fetch the project's settings
+        run: vercel pull --yes --environment="$TARGET"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+      # PROD is unquoted on purpose: empty for a preview, so no argument at all
+      - name: Build (install and build commands come from vercel.json)
+        run: vercel build $PROD
+
+      - name: Deploy the build
+        id: deploy
+        run: |
+          url=$(vercel deploy --prebuilt $PROD)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed ($TARGET): $url" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}

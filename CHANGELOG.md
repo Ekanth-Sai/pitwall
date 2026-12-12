@@ -53,6 +53,11 @@ phase, patches in between. How a release is made: [docs/design/dev-pipeline.md](
 - A key beside the map (below it on narrow screens) lists all 20 cars by number: the team-colour
   swatch and the driver's code, with the full name and team on hover and for screen readers. See
   [docs/design/frontend.md](docs/design/frontend.md#the-car-key-p111).
+- The demo deploys to Vercel from GitHub Actions, only after every check passes: production from
+  `main`, a preview for each pull request from this repo. Security headers come from
+  `frontend/vercel.json`. Live at [pitwall-tan.vercel.app](https://pitwall-tan.vercel.app); the
+  race file downloads as 1.03 MB (Brotli). See
+  [docs/design/frontend.md](docs/design/frontend.md#deploying-p19).
 
 ### Changed
 - The race file loads faster: its integers are checked with one loop per column instead of one zod
@@ -68,6 +73,8 @@ phase, patches in between. How a release is made: [docs/design/dev-pipeline.md](
 ### Security
 - `main` is protected by a ruleset: changes only through pull requests with the `python`, `audit`
   and `frontend` checks passing, squash merges only, no force pushes or deletion, and no bypass.
+- A strict Content-Security-Policy and other security headers on the demo, and deploys only from
+  CI, never from Vercel building on its own.
 
 ## [0.1.0] - 2026-11-04
 

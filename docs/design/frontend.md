@@ -34,7 +34,8 @@ frontend/
 ├── tsconfig.node.json    types for vite.config.ts (runs in Node)
 ├── public/               copied as-is into the build: favicon, races/monza-2024.json (P1.1)
 ├── scripts/
-│   └── interpolation-figure.js  `pnpm figure`: writes docs/figures/interpolation.svg (P1.6)
+│   ├── interpolation-figure.js  `pnpm figure`: writes docs/figures/interpolation.svg (P1.6)
+│   └── screenshot.js     `pnpm screenshot`: writes docs/figures/phase1_replay.png (P1.10)
 ├── dist-perf/            `pnpm perf`'s build (ignored by git)
 └── src/
     ├── main.tsx          entry point: mounts App into index.html's #root
@@ -82,6 +83,7 @@ Run from `frontend/` as `pnpm <script>`, or from the repo root through the Makef
 | `build` | `make web-build` | Type check, then bundle into `dist/` |
 | `preview` | | Serves `dist/` locally, to try the production build |
 | `figure` | | Writes `docs/figures/interpolation.svg` from the Monza race (P1.6) |
+| `screenshot` | | Writes `docs/figures/phase1_replay.png`: the live demo (or a URL given) in headless Chrome, 6 s into playing at 10× (P1.10) |
 | `perf` | | Builds with the frame-stats panel and React's profiling build, then serves it on http://localhost:4173 (P1.7) |
 
 `pnpm check` runs the same steps as CI, stopping at the first failure:

@@ -58,6 +58,9 @@ phase, patches in between. How a release is made: [docs/design/dev-pipeline.md](
   `frontend/vercel.json`. Live at [pitwall-tan.vercel.app](https://pitwall-tan.vercel.app); the
   race file downloads as 1.03 MB (Brotli). See
   [docs/design/frontend.md](docs/design/frontend.md#deploying-p19).
+- The Phase 1 write-up, [docs/phases/phase1.md](docs/phases/phase1.md): what was built, how it
+  fits together, the numbers, the perf review, the security step and the decisions. `pnpm
+  screenshot` saves the live demo mid-race to `docs/figures/phase1_replay.png`.
 
 ### Changed
 - The race file loads faster: its integers are checked with one loop per column instead of one zod

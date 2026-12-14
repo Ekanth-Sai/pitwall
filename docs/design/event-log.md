@@ -279,10 +279,10 @@ The module is `pitwall.eventlog`. P2.2 builds the codec:
 ```python
 @dataclass(frozen=True)
 class RawMessage:
-    topic: Topic              # IntEnum, the table above
+    topic: Topic  # IntEnum, the table above
     payload: bytes
-    event_ts: datetime        # timezone-aware
-    ingest_ts: datetime       # timezone-aware
+    event_ts: datetime  # timezone-aware
+    ingest_ts: datetime  # timezone-aware
 
 
 def encode(message: RawMessage) -> bytes: ...

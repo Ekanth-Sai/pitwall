@@ -25,6 +25,7 @@ make figures         # regenerate docs/figures/ (fetches from OpenF1 once, then 
 ## Docs
 
 - [Phase 0 write-up](docs/phases/phase0.md): what exists, the numbers, the decisions
+- [Phase 1 write-up](docs/phases/phase1.md): the browser replay, its numbers and decisions
 - [Design docs](docs/design/README.md): architecture, ingest, track outline, OpenF1 data, security
 - [CHANGELOG.md](CHANGELOG.md): releases
 

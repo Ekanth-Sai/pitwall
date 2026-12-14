@@ -132,7 +132,7 @@ schedule was set.
 
 ```mermaid
 flowchart LR
-    A["Sunday: review, retro, planning"] --> B["Pull next sprint's issues into the Sprint field"]
+    A["Monday: review, retro, planning"] --> B["Pull next sprint's issues into the Sprint field"]
     B --> C["Work from the Doing column"]
     C --> D["PR with Closes #N, squash-merged"]
     D --> E["Issue closes, board moves it to Done"]
@@ -141,8 +141,9 @@ flowchart LR
     F --> C
 ```
 
-- **Sunday, about 45 min:**
-  - *Review:* demo what merged this sprint.
+- **Monday, about 45 min** (the week's first session, for the sprint that ended on Sunday; the
+  rule from Dec 14, after four reviews in a row slipped from Sunday to Monday):
+  - *Review:* demo what merged last sprint.
   - *Retro:* three lines, keep / stop / try.
   - *Planning:* pull the next sprint's issues into the new iteration.
   - Log planned and actual hours below.
@@ -165,7 +166,7 @@ flowchart LR
 
 ## Velocity log
 
-Planned is the sum of the sprint's estimates. Actual is filled in at the Sunday review.
+Planned is the sum of the sprint's estimates. Actual is filled in at the Monday review.
 
 | Sprint | Planned | Actual | Done | Notes |
 |---|---|---|---|---|
@@ -175,7 +176,8 @@ Planned is the sum of the sprint's estimates. Actual is filled in at the Sunday 
 | W3 (Nov 16–22) | 13 h | 3.1 h (logged) | P1.4 (#182), closing #19 and #178–#180; P1.5a committed | every step due by W4 merged, about 2 weeks early; P1.6 not started; review held a day late (Nov 23) |
 | W4 (Nov 23–29) | 7 h (9 h with stretch) | 7.2 h (logged) | P1.5 (#189), closing #20; P1.6 (#194), closing #21 and its sub-issues | goal met by Nov 24; stretch not started; review held a day late (Nov 30) |
 | W5 (Nov 30 – Dec 6) | 8 h (11 h with stretch) | 5.4 h (logged) | P1.7 (#203), closing #22 and #198; P1.8 (#208), closing #23 and #204 | goal met on Dec 1; stretch not started; P1.11, P1.9, P1.10 and P1.R pulled in on Dec 3 but not started; review held a day late (Dec 7) |
-| W6 (Dec 7–13) | 8.5 h | | | P1.11 car key (0.5 h); P1.9 Vercel deploy (3 h); P1.10 Phase 1 write-up (4 h); P1.R v0.2.0 (1 h); the three Dependabot PRs (#209–#211) |
+| W6 (Dec 7–13) | 8.5 h | 5.6 h (counted: 5 h 33 min) | P1.11 (#218); P1.9 (#219), the demo is live; P1.10 (#220); P1.R (#221), v0.2.0 tagged Dec 14; the Dependabot queue (#211, #213, #216, #217) | write-up and release finished a day after their Dec 13 date; one lump of time, not per session; review held Mon Dec 14 |
+| W7 (Dec 14–20) | 4 h (10 h with stretch) | | | goal P2.1 (#37) event log design; stretch P2.2 (#38) record encode/decode + CRC32 |
 
 ### Retros
 
@@ -251,8 +253,8 @@ Planned is the sum of the sprint's estimates. Actual is filled in at the Sunday 
   the other six days, even after four steps were pulled in on Dec 3. Pulling work in grew the plan,
   not the hours. Also the fourth late review in a row: every Phase 1 review has been on a Monday.
 - **Try:** hold the review on Monday on purpose, as the week's first session, instead of planning
-  for a Sunday that keeps slipping (to confirm). On office-heavy weeks, aim for short sessions on
-  three days (about 45 min each) rather than one long one, and pull work in only after the week's
+  for a Sunday that keeps slipping (confirmed Dec 14). On office-heavy weeks, aim for short
+  sessions on three days (about 45 min each) rather than one long one, and pull work in only after the week's
   own goal is met *and* there are hours left.
 - **Velocity:** 5.4 h of 8 h planned (67%), under 80% after W4's 103%; one sprint, so no
   re-forecast. About 8.5 h of Phase 1 is left (P1.11 0.5, P1.9 3, P1.10 4, P1.R 1), all due Dec 13.
@@ -262,3 +264,33 @@ Planned is the sum of the sprint's estimates. Actual is filled in at the Sunday 
   4 h, because nearly all of it was docs and settings, which Claude writes; its estimate was for
   the old "type everything" workflow. Estimates for docs-heavy steps (P1.10) can be read as
   Claude's time more than the user's.
+
+**W6** (Dec 14, a Monday, on purpose)
+- **Keep:** handing the mechanical work to Claude in an office-heavy week (the car key, the deploy)
+  *and* still running `/code-review high` on it: it found real bugs in code the user didn't write
+  (`toSorted` crashing on Firefox 114, Dependabot PRs running the deploy with no secrets, a CodeQL
+  alert in the screenshot script). Checking in a second real browser: Firefox showed the swatches
+  coloured on the live site.
+- **Stop:** logging the week as one number. 5 h 33 min was counted honestly, but it's one line, so
+  P1.9, P1.10 and P1.R have no per-step hours to calibrate against.
+- **Try:** start the timer for every session, even 30 minutes. For W7, plan a goal and a stretch as
+  in W4, and pull the stretch in only once the goal is merged.
+- **Velocity:** 5.6 h of 8.5 h planned (65%), the second sprint in a row under 80% (W5 was 67%).
+  The re-forecast rule fires at this phase review. Dates stay, as at W3: Phase 1 shipped on Dec 14,
+  a day after its date, so the dates the rule protects held, and the log counts the user's
+  typing and review time, not Claude's drafting.
+- **Calibration:** about 28.6 h are logged across W2 to W6 (W2 includes the end of Phase 0), for
+  Phase 1's 11 steps plus the Dependabot work. Estimates for docs-heavy steps (P1.8, P1.9, P1.10)
+  were for the old "type everything" workflow and read better as Claude's time. The Python steps
+  of Phase 2 (P2.2 on) are typed by hand again, so the 6 h estimate for P2.2 is kept.
+
+**Phase 1 review** (Dec 14)
+- **Delivered:** v0.2.0, a Monza 2024 replay in the browser at
+  [pitwall-tan.vercel.app](https://pitwall-tan.vercel.app), with P1.11 added on the way. 186
+  frontend and 243 Python tests, both at 100% coverage; 98.0 kB gzipped JS. Details:
+  [phases/phase1.md](phases/phase1.md).
+- **Dependencies:** typescript-eslint 8.75.0 still asks for TypeScript below 6.1, so TypeScript
+  stays at 6.0; `.nvmrc` stays at 22 and `@types/node` on 22's types.
+- **Re-forecast:** none (see W6 above). The next check is the Phase 2 review in W14 (Feb 7).
+- **Review day:** confirmed as Monday, the week's first session, from this review on.
+- **Next:** P2.1 (event log design) in W7; W8 to W9 are half-weeks (Dec 21 to Jan 3).

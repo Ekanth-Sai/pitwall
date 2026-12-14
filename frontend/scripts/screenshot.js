@@ -51,23 +51,26 @@ try {
     ws.onopen = resolve
     ws.onerror = reject
   })
-  const waiting = new Map()
+  // calls sent and not yet answered; a reply is matched to one by comparing ids
+  const pending = []
   let id = 0
   ws.onmessage = (event) => {
     const message = JSON.parse(String(event.data))
-    // events have no id; a reply's id is one of ours, and each is answered once
-    if (!Number.isInteger(message.id)) return
-    const answer = waiting.get(message.id)
-    if (answer === undefined) return
-    waiting.delete(message.id)
-    answer(message)
+    // events have no id, and a reply is answered once
+    const at = pending.findIndex((call) => call.id === message.id)
+    if (at === -1) return
+    const [call] = pending.splice(at, 1)
+    call?.answer(message)
   }
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
       id += 1
-      waiting.set(id, (message) => {
-        if (message.error) reject(new Error(`${method}: ${message.error.message}`))
-        else resolve(message.result)
+      pending.push({
+        id,
+        answer: (message) => {
+          if (message.error) reject(new Error(`${method}: ${message.error.message}`))
+          else resolve(message.result)
+        },
       })
       ws.send(JSON.stringify({ id, method, params }))
     })

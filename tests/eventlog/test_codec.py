@@ -4,8 +4,8 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from pitwall.errors import CorruptRecordError, IncompleteRecordError
-from pitwall.eventlog.codec import MAX_PAYLOAD, Frame, decode_frame, encode
+from pitwall.errors import CorruptRecordError, IncompleteRecordError, SchemaError
+from pitwall.eventlog.codec import MAX_PAYLOAD, Frame, decode, decode_frame, encode, to_message
 from pitwall.eventlog.message import RawMessage, Topic
 
 EVENT = datetime(2024, 9, 1, 13, 3, 34, 250_000, tzinfo=UTC)
@@ -96,3 +96,21 @@ def test_a_changed_byte_fails_the_checksum() -> None:
 def test_a_negative_position_is_a_caller_bug() -> None:
     with pytest.raises(ValueError, match="negative"):
         decode_frame(RECORD, -1)
+
+
+def test_decode_gives_the_message_back() -> None:
+    assert decode(RECORD) == (MESSAGE, len(RECORD))
+
+
+def test_an_unknown_topic_is_a_good_frame_but_not_a_message() -> None:
+    buffer = record_with_body(struct.pack(">qqH", 0, 0, 99))
+    frame, end = decode_frame(buffer)
+    assert (frame.topic_id, end) == (99, len(buffer))
+    with pytest.raises(SchemaError, match="99"):
+        to_message(frame)
+
+
+@pytest.mark.parametrize(("event_us", "ingest_us"), [(2**63 - 1, 0), (0, -(2**63))])
+def test_a_time_datetime_cannot_hold_is_a_schema_error(event_us: int, ingest_us: int) -> None:
+    with pytest.raises(SchemaError):
+        decode(record_with_body(struct.pack(">qqH", event_us, ingest_us, 1)))

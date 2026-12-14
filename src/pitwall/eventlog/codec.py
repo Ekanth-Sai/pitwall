@@ -6,8 +6,8 @@ import zlib
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from pitwall.errors import CorruptRecordError, IncompleteRecordError
-from pitwall.eventlog.message import RawMessage
+from pitwall.errors import CorruptRecordError, IncompleteRecordError, SchemaError
+from pitwall.eventlog.message import RawMessage, Topic
 
 MAX_PAYLOAD = 1 << 20  # 1 MiB, so a damaged length can't ask for gigabytes
 
@@ -59,6 +59,23 @@ def decode_frame(buffer: bytes, position: int = 0) -> tuple[Frame, int]:
         raise CorruptRecordError(f"checksum mismatch at {position}")
     event_us, ingest_us, topic_id = _FIELDS.unpack_from(body)
     return Frame(topic_id, body[_FIELDS.size :], event_us, ingest_us), end
+
+
+def to_message(frame: Frame) -> RawMessage:
+    """Interpret a frame. Raises SchemaError for values this version can't represent"""
+    try:
+        topic = Topic(frame.topic_id)
+        event_ts = _EPOCH + frame.event_us * _MICROSECOND
+        ingest_ts = _EPOCH + frame.ingest_us * _MICROSECOND
+    except (ValueError, OverflowError) as error:
+        raise SchemaError(f"can't read record with topic id {frame.topic_id}: {error}") from error
+    return RawMessage(topic, frame.payload, event_ts, ingest_ts)
+
+
+def decode(buffer: bytes, position: int = 0) -> tuple[RawMessage, int]:
+    """The message at position and the position of the next record"""
+    frame, end = decode_frame(buffer, position)
+    return to_message(frame), end
 
 
 def _micros(moment: datetime) -> int:

@@ -6,40 +6,44 @@ phase, patches in between. How a release is made: [docs/design/dev-pipeline.md](
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
+Phase 1: a static replay of the Monza 2024 race in the browser, live at [pitwall-tan.vercel.app](https://pitwall-tan.vercel.app). Write-up: [docs/phases/phase1.md](https://github.com/Ekanth-Sai/pitwall/blob/v0.2.0/docs/phases/phase1.md).
+
 ### Added
 - `pitwall.replay`: one race as compact JSON for the browser replay (`RaceReplay`). Every car's
   on-track positions at the full ~4 Hz as delta-encoded integer columns, plus drivers, team colours
   with readable ink, and the track outline. `make export` writes Monza 2024 to
   `frontend/public/races/monza-2024.json`: 20 cars, 353,980 samples, 4.08 MB (1.27 MB gzipped).
-  Format: [docs/design/replay.md](docs/design/replay.md).
+  Format: [docs/design/replay.md](https://github.com/Ekanth-Sai/pitwall/blob/v0.2.0/docs/design/replay.md).
 - The browser app draws Monza 2024: the circuit, the dashed pit lane, and all 20 cars as
   team-coloured dots with their numbers, at their first sample. The race file is checked when it
   loads (zod), and a missing or broken file shows an error instead of a broken page. See
-  [docs/design/frontend.md](docs/design/frontend.md#drawing-the-race-p13).
+  [docs/design/frontend.md](https://github.com/Ekanth-Sai/pitwall/blob/v0.2.0/docs/design/frontend.md#drawing-the-race-p13).
 - The race plays: the cars move around Monza in real time (1×) from the start, drawn every screen
   refresh at their position interpolated in a straight line between samples. A car is hidden
   before its first sample, after its last, and across gaps of more than 5 s. Finding a car's
   position takes O(1) per frame while playing and a binary search after a seek: about 2 µs per
   frame for all 20 cars. See
-  [docs/design/frontend.md](docs/design/frontend.md#playing-the-race-p14).
+  [docs/design/frontend.md](https://github.com/Ekanth-Sai/pitwall/blob/v0.2.0/docs/design/frontend.md#playing-the-race-p14).
 - Playback controls above the track: Play/Pause, 1× and 10×, and the race time out of the race's
   length (`0:42 / 1:16:32`). The space bar plays and pauses. The controls are labelled for screen
   readers, and the frame loop stops while the race is paused or over. See
-  [docs/design/frontend.md](docs/design/frontend.md#controlling-the-race-p15).
+  [docs/design/frontend.md](https://github.com/Ekanth-Sai/pitwall/blob/v0.2.0/docs/design/frontend.md#controlling-the-race-p15).
 - The cars take corners on a smooth curve instead of straight lines between samples:
   non-uniform Catmull-Rom with the samples' times as knots, still passing through every sample.
   About 5 µs a frame for all 20 cars. `pnpm figure` draws one car through a corner both ways
   (`docs/figures/interpolation.svg`). See
-  [docs/design/frontend.md](docs/design/frontend.md#smoothing-the-corners-p16).
+  [docs/design/frontend.md](https://github.com/Ekanth-Sai/pitwall/blob/v0.2.0/docs/design/frontend.md#smoothing-the-corners-p16).
 - `pnpm perf`: a production build with a frame-stats panel (time between frames, React render time
   and the load's two halves, as p50/p95/max), using React's profiling build. Other builds leave
   the panel out. Frames hold 60 fps in Chrome and Firefox, with rendering at 0.3 ms per frame. See
-  [docs/design/frontend.md](docs/design/frontend.md#checking-the-frame-budget-p17).
-- Open-source readiness: the [MIT licence](LICENSE); the full "unofficial, not associated with
+  [docs/design/frontend.md](https://github.com/Ekanth-Sai/pitwall/blob/v0.2.0/docs/design/frontend.md#checking-the-frame-budget-p17).
+- Open-source readiness: the [MIT licence](https://github.com/Ekanth-Sai/pitwall/blob/v0.2.0/LICENSE); the full "unofficial, not associated with
   Formula 1" disclaimer and trade-mark notice in the README and the app footer (now the page's
-  footer landmark, outside `<main>`); [CONTRIBUTING.md](CONTRIBUTING.md),
-  [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) (Contributor Covenant 2.1) and
-  [SECURITY.md](SECURITY.md) (private vulnerability reporting); issue forms and a pull request
+  footer landmark, outside `<main>`); [CONTRIBUTING.md](https://github.com/Ekanth-Sai/pitwall/blob/v0.2.0/CONTRIBUTING.md),
+  [CODE_OF_CONDUCT.md](https://github.com/Ekanth-Sai/pitwall/blob/v0.2.0/CODE_OF_CONDUCT.md) (Contributor Covenant 2.1) and
+  [SECURITY.md](https://github.com/Ekanth-Sai/pitwall/blob/v0.2.0/SECURITY.md) (private vulnerability reporting); issue forms and a pull request
   template.
 - `PacedTransport` (requests spaced apart) and `pitwall.files.write_atomic`, shared by the cache
   and the export.
@@ -47,18 +51,18 @@ phase, patches in between. How a release is made: [docs/design/dev-pipeline.md](
   ESLint with typescript-eslint's type-aware strict rules, Prettier, Vitest with an 85% coverage
   gate), a `frontend` CI job, pre-commit hooks, `make web-*` targets and weekly Dependabot updates.
   Installs refuse package versions younger than 7 days. See
-  [docs/design/frontend.md](docs/design/frontend.md).
+  [docs/design/frontend.md](https://github.com/Ekanth-Sai/pitwall/blob/v0.2.0/docs/design/frontend.md).
 - `docs/design/track.md`: OpenF1's axes, a sample, "no fix" at `(0, 0)` and the distance maths,
   worked through on real data, with a new figure (`track_axes.png`).
 - A key beside the map (below it on narrow screens) lists all 20 cars by number: the team-colour
   swatch and the driver's code, with the full name and team on hover and for screen readers. See
-  [docs/design/frontend.md](docs/design/frontend.md#the-car-key-p111).
+  [docs/design/frontend.md](https://github.com/Ekanth-Sai/pitwall/blob/v0.2.0/docs/design/frontend.md#the-car-key-p111).
 - The demo deploys to Vercel from GitHub Actions, only after every check passes: production from
   `main`, a preview for each pull request from this repo. Security headers come from
   `frontend/vercel.json`. Live at [pitwall-tan.vercel.app](https://pitwall-tan.vercel.app); the
   race file downloads as 1.03 MB (Brotli). See
-  [docs/design/frontend.md](docs/design/frontend.md#deploying-p19).
-- The Phase 1 write-up, [docs/phases/phase1.md](docs/phases/phase1.md): what was built, how it
+  [docs/design/frontend.md](https://github.com/Ekanth-Sai/pitwall/blob/v0.2.0/docs/design/frontend.md#deploying-p19).
+- The Phase 1 write-up, [docs/phases/phase1.md](https://github.com/Ekanth-Sai/pitwall/blob/v0.2.0/docs/phases/phase1.md): what was built, how it
   fits together, the numbers, the perf review, the security step and the decisions. `pnpm
   screenshot` saves the live demo mid-race to `docs/figures/phase1_replay.png`.
 
@@ -109,5 +113,6 @@ Phase 0: setup, and a first look at the data. Write-up: [docs/phases/phase0.md](
   scanning with push protection.
 - Release artifacts carry signed build provenance (GitHub artifact attestations).
 
-[Unreleased]: https://github.com/Ekanth-Sai/pitwall/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Ekanth-Sai/pitwall/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Ekanth-Sai/pitwall/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Ekanth-Sai/pitwall/releases/tag/v0.1.0

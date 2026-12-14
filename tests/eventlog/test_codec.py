@@ -114,3 +114,8 @@ def test_an_unknown_topic_is_a_good_frame_but_not_a_message() -> None:
 def test_a_time_datetime_cannot_hold_is_a_schema_error(event_us: int, ingest_us: int) -> None:
     with pytest.raises(SchemaError):
         decode(record_with_body(struct.pack(">qqH", event_us, ingest_us, 1)))
+
+
+def test_an_unknown_topic_is_refused_when_encoding() -> None:
+    with pytest.raises(ValueError, match="99"):
+        encode(RawMessage(99, b"", EVENT, INGEST))  # type: ignore[arg-type]

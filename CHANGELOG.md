@@ -10,8 +10,8 @@ phase, patches in between. How a release is made: [docs/design/dev-pipeline.md](
 - The design of pitwall's own event log: record format, segments, indexes, durability and crash
   recovery. [docs/design/event-log.md](https://github.com/Ekanth-Sai/pitwall/blob/main/docs/design/event-log.md).
 - `pitwall.eventlog`: the record codec. A message (topic, payload, event and ingest time) becomes
-  a length-prefixed, CRC32-checked record and back, and a half-written record is told apart from a
-  damaged one.
+  a length-prefixed, CRC32-checked record and back, and a record that isn't all there is reported
+  separately from one that fails its checks.
 
 ## [0.2.0] - 2026-12-14
 

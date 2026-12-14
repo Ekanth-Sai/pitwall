@@ -34,7 +34,8 @@ def encode(message: RawMessage) -> bytes:
     """The record for a message. Raises ValueError for a message that can't be stored"""
     if len(message.payload) > MAX_PAYLOAD:
         raise ValueError(f"payload is {len(message.payload)} bytes, the limit is {MAX_PAYLOAD}")
-    fields = _FIELDS.pack(_micros(message.event_ts), _micros(message.ingest_ts), message.topic)
+    topic = Topic(message.topic)  # ValueError for an id that couldn't be read back
+    fields = _FIELDS.pack(_micros(message.event_ts), _micros(message.ingest_ts), topic)
     body = fields + message.payload
     return _PREFIX.pack(len(body), zlib.crc32(body)) + body
 
@@ -68,7 +69,8 @@ def to_message(frame: Frame) -> RawMessage:
         event_ts = _EPOCH + frame.event_us * _MICROSECOND
         ingest_ts = _EPOCH + frame.ingest_us * _MICROSECOND
     except (ValueError, OverflowError) as error:
-        raise SchemaError(f"can't read record with topic id {frame.topic_id}: {error}") from error
+        detail = f"topic id {frame.topic_id}, times {frame.event_us} and {frame.ingest_us}"
+        raise SchemaError(f"can't read record ({detail}): {error}") from error
     return RawMessage(topic, frame.payload, event_ts, ingest_ts)
 
 

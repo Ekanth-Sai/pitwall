@@ -1,12 +1,15 @@
 """Properties that must hold for any record, checked on generated input"""
 
+import struct
+import zlib
+from contextlib import suppress
 from datetime import UTC
 
 from hypothesis import given
 from hypothesis import strategies as st
 
-from pitwall.errors import CorruptRecordError, IncompleteRecordError
-from pitwall.eventlog.codec import decode, decode_frame, encode
+from pitwall.errors import CorruptRecordError, IncompleteRecordError, SchemaError
+from pitwall.eventlog.codec import Frame, decode, decode_frame, encode, to_message
 from pitwall.eventlog.message import RawMessage, Topic
 
 times = st.datetimes(timezones=st.just(UTC))
@@ -18,6 +21,7 @@ messages = st.builds(
     ingest_ts=times,
 )
 BAD = (IncompleteRecordError, CorruptRecordError)
+int64 = st.integers(-(2**63), 2**63 - 1)
 
 
 @given(messages)
@@ -57,3 +61,16 @@ def test_junk_only_ever_raises_the_two_record_errors(junk: bytes) -> None:
         return
     assert end <= len(junk)
     assert frame.payload in junk
+
+
+# random junk almost never passes the checksum, so build records that do
+@given(int64, int64, st.integers(0, 2**16 - 1), st.binary(max_size=100))
+def test_any_intact_record_is_a_message_or_a_schema_error(
+    event_us: int, ingest_us: int, topic_id: int, payload: bytes
+) -> None:
+    body = struct.pack(">qqH", event_us, ingest_us, topic_id) + payload
+    record = struct.pack(">II", len(body), zlib.crc32(body)) + body
+    frame, end = decode_frame(record)
+    assert (frame, end) == (Frame(topic_id, payload, event_us, ingest_us), len(record))
+    with suppress(SchemaError):
+        to_message(frame)

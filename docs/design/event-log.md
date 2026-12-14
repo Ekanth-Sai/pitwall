@@ -94,6 +94,12 @@ would pass as a valid record.
 `len` isn't covered by the CRC. A damaged `len` makes the CRC run over the wrong bytes, which
 almost certainly fails, and the bounds stop it from asking for gigabytes.
 
+One case looks different at first. A `len` damaged to a larger value within the bounds, near the
+end of the data, reads as Incomplete. A live reader then waits until the writer has added enough
+bytes, at most 1 MiB, and the CRC fails. Recovery cuts both cases alike, and in an earlier segment
+Incomplete counts as damage. A second checksum over `len` would report it at once, but isn't
+worth 4 bytes on every record.
+
 ### Topics
 
 `topic_id` is a fixed table in code. Ids are only ever added, never reused or renumbered, so an
@@ -331,7 +337,7 @@ def decode(buffer: bytes, position: int = 0) -> tuple[RawMessage, int]: ...  # b
 
 `encode` raises `ValueError` for an oversized payload, a naive timestamp, or one outside the
 years 1 to 9999 in UTC, which couldn't be read back. All are caller bugs. `decode_frame` raises
-`IncompleteRecordError` or `CorruptRecordError`. `to_message` raises
+`IncompleteRecordError` or `CorruptRecordError`, and `ValueError` for a negative position. `to_message` raises
 `SchemaError` for an unknown topic id or a time that `datetime` can't hold. All three are
 `PitwallError`s.
 

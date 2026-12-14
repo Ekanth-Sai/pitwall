@@ -9,8 +9,8 @@ replayed in the browser.
 
 ![Monza 2024 race: 20 team-coloured cars on the circuit outline](docs/figures/phase0_field.png)
 
-**Status:** Phase 0 of 12 (v0.1.0): the data layer and the track outline. The next phase replays a
-past race in the browser. Plan and dates: [docs/schedule.md](docs/schedule.md).
+**Status:** Phase 1 of 12 (v0.2.0): a past race replays in the browser, live at
+[pitwall-tan.vercel.app](https://pitwall-tan.vercel.app). The next phase builds the event log. Plan and dates: [docs/schedule.md](docs/schedule.md).
 
 ## Run it
 

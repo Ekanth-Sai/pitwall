@@ -4,6 +4,7 @@
 |---|---|
 | [architecture.md](architecture.md) | Whole system: ingest → log → processing → gateway → UI |
 | [dev-pipeline.md](dev-pipeline.md) | Local hooks, CI, PR flow |
+| [event-log.md](event-log.md) | P2.1 event log: record format, segments, indexes, durability, recovery |
 | [ingest.md](ingest.md) | P0.4 OpenF1 client, transports, error handling |
 | [openf1-data.md](openf1-data.md) | P0.8 endpoint survey: update rates, rate limits, nulls, units, oddities |
 | [track.md](track.md) | P0.7 circuit outline: lap selection, resampling, smoothing, pit lane, `TrackOutline` JSON, figures |
@@ -11,7 +12,7 @@
 | [frontend.md](frontend.md) | P1.2 browser app: stack, layout, scripts, strictness, supply-chain guards |
 | [security.md](security.md) | Security baseline (P0.5), threat model (from P4.7) |
 
-Planned: `event-log.md` (P2.1), `gateway.md` (P4.1).
+Planned: `gateway.md` (P4.1).
 Phase write-ups: [phase0.md](../phases/phase0.md).
 Phase write-ups live in `docs/phases/`, generated figures in `docs/figures/`.
 Dates, sprint plan and velocity log: [../schedule.md](../schedule.md).

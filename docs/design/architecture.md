@@ -17,7 +17,7 @@
                                                    ▼
                     ┌──────────────── EVENT LOG (Phase 2, ours) ─────────────┐
                     │  session-xyz/                                          │
-                    │    00000000.seg  00004096.seg  ...   (append-only)     │
+                    │    00000000….seg  00000000….seg  ...   (append-only)   │
                     │    *.idx (offset index)   *.tidx (time index)          │
                     │  append() · read(offset) · seek(ts) · tail()           │
                     └───────────┬──────────────────────────────┬─────────────┘

@@ -329,8 +329,9 @@ def to_message(frame: Frame) -> RawMessage: ...
 def decode(buffer: bytes, position: int = 0) -> tuple[RawMessage, int]: ...  # both steps
 ```
 
-`encode` raises `ValueError` for a naive timestamp or an oversized payload, which are caller
-bugs. `decode_frame` raises `IncompleteRecordError` or `CorruptRecordError`. `to_message` raises
+`encode` raises `ValueError` for an oversized payload, a naive timestamp, or one outside the
+years 1 to 9999 in UTC, which couldn't be read back. All are caller bugs. `decode_frame` raises
+`IncompleteRecordError` or `CorruptRecordError`. `to_message` raises
 `SchemaError` for an unknown topic id or a time that `datetime` can't hold. All three are
 `PitwallError`s.
 
@@ -362,6 +363,20 @@ From the cached Monza data, a `location` row is 128 bytes of JSON and a `car_dat
 bytes, each about 4 per second per car. For 20 cars over a two-hour recording that is about
 1.1 million records, 190 MB, or three segments, at about 160 records per second. The other
 topics add little. A sparse index of one entry per 4 KiB is under 1 MB.
+
+## Codec speed
+
+Measured in P2.2 on an i7-1165G7 with Python 3.12, one thread, for payloads of 128 and 167 bytes
+(best of five runs of 200,000):
+
+| Call | Time per record | Records per second |
+|---|---|---|
+| `encode` | 1.2 µs | 830,000 |
+| `decode_frame` | 1.0 to 1.1 µs | 920,000 to 990,000 |
+| `decode` | 2.2 to 2.4 µs | 410,000 to 450,000 |
+
+A race arrives at about 160 records per second, so the codec is over a thousand times faster than
+it needs to be. These are in-memory timings; writing and `fsync` are measured in P2.10.
 
 ## Decisions
 

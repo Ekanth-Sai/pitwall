@@ -6,6 +6,13 @@ phase, patches in between. How a release is made: [docs/design/dev-pipeline.md](
 
 ## [Unreleased]
 
+### Added
+- The design of pitwall's own event log: record format, segments, indexes, durability and crash
+  recovery. [docs/design/event-log.md](https://github.com/Ekanth-Sai/pitwall/blob/main/docs/design/event-log.md).
+- `pitwall.eventlog`: the record codec. A message (topic, payload, event and ingest time) becomes
+  a length-prefixed, CRC32-checked record and back, and a half-written record is told apart from a
+  damaged one.
+
 ## [0.2.0] - 2026-12-14
 
 Phase 1: a static replay of the Monza 2024 race in the browser, live at [pitwall-tan.vercel.app](https://pitwall-tan.vercel.app). Write-up: [docs/phases/phase1.md](https://github.com/Ekanth-Sai/pitwall/blob/v0.2.0/docs/phases/phase1.md).

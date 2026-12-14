@@ -22,14 +22,30 @@ const raceTime = 'document.querySelector(".race-time")?.textContent ?? "unknown"
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const profile = mkdtempSync(join(tmpdir(), 'pitwall-shot-'))
+const browser = process.env.CHROME ?? 'google-chrome'
 const chrome = spawn(
-  process.env.CHROME ?? 'google-chrome',
+  browser,
   ['--headless=new', `--remote-debugging-port=${String(port)}`, `--user-data-dir=${profile}`],
   { stdio: 'ignore' },
 )
+// listened for from the start: Chrome can fail to start or quit before anything waits for it
+const gone = new Promise((resolve) => {
+  chrome.once('exit', resolve)
+  chrome.once('error', resolve)
+})
+const failed = new Promise((_, reject) => {
+  chrome.once('error', (error) => {
+    reject(new Error(`could not run ${browser} (${error.message}); set $CHROME to Chrome's path`))
+  })
+  chrome.once('exit', (code, signal) => {
+    reject(new Error(`${browser} quit before the screenshot (${String(code ?? signal)})`))
+  })
+})
+// handled here too, so a quit after a successful run isn't an unhandled rejection
+failed.catch(() => undefined)
 
 try {
-  const page = await firstPage(port)
+  const page = await Promise.race([firstPage(port), failed])
   const ws = new WebSocket(page.webSocketDebuggerUrl)
   await new Promise((resolve, reject) => {
     ws.onopen = resolve
@@ -50,8 +66,17 @@ try {
       })
       ws.send(JSON.stringify({ id, method, params }))
     })
-  const evaluate = async (expression) =>
-    (await send('Runtime.evaluate', { expression, returnByValue: true })).result.value
+  // CDP reports an exception thrown in the page as `exceptionDetails`, not as an error
+  const evaluate = async (expression) => {
+    const { result, exceptionDetails } = await send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+    })
+    if (exceptionDetails) {
+      throw new Error(`in the page: ${exceptionDetails.exception?.description ?? expression}`)
+    }
+    return result.value
+  }
 
   await send('Emulation.setDeviceMetricsOverride', {
     width: 1280,
@@ -65,9 +90,13 @@ try {
     if (tries > 60) throw new Error(`no race view at ${url} after 30 s`)
     await sleep(500)
   }
-  await evaluate(
-    '[...document.querySelectorAll("button")].find((b) => b.textContent === "10×").click()',
-  )
+  const clicked = await evaluate(`{
+    const button = [...document.querySelectorAll("button")].find((b) => b.textContent === "10×")
+    button?.click()
+    button !== undefined
+  }`)
+  // without it the picture would be taken at 1×, a few seconds in, and look like success
+  if (!clicked) throw new Error('no 10× button on the page')
   await sleep(PLAY_MS)
   const { data } = await send('Page.captureScreenshot', { format: 'png' })
   writeFileSync(out, Buffer.from(data, 'base64'))
@@ -75,9 +104,8 @@ try {
   ws.close()
 } finally {
   // Chrome writes to its profile until it has really gone, so wait before removing it
-  const exited = new Promise((resolve) => chrome.once('exit', resolve))
   chrome.kill()
-  await exited
+  await gone
   rmSync(profile, { recursive: true, force: true })
 }
 

@@ -55,7 +55,12 @@ try {
   let id = 0
   ws.onmessage = (event) => {
     const message = JSON.parse(String(event.data))
-    waiting.get(message.id)?.(message)
+    // events have no id; a reply's id is one of ours, and each is answered once
+    if (!Number.isInteger(message.id)) return
+    const answer = waiting.get(message.id)
+    if (answer === undefined) return
+    waiting.delete(message.id)
+    answer(message)
   }
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {

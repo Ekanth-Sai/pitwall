@@ -21,3 +21,11 @@ class SchemaError(PitwallError):
 
 class InsufficientDataError(PitwallError):
     """The data is well-formed but can't answer the question, example: no clean lap to draw"""
+
+
+class IncompleteRecordError(PitwallError):
+    """A record's bytes aren't all there: a torn write, or one still being written"""
+
+
+class CorruptRecordError(PitwallError):
+    """A record's length or checksum is wrong"""

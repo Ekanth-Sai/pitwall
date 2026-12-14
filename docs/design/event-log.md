@@ -108,8 +108,11 @@ old log stays readable.
 | 5 | `laps` | 11 | `sessions` |
 | 6 | `stints` | 12 | `team_radio` |
 
-An id that isn't in the table passes the CRC check, so it is **not** corruption: decoding it
-raises `SchemaError`, and recovery leaves it alone.
+An id that isn't in the table passes the CRC check, so it is **not** corruption. Decoding is in
+two layers to keep it that way. `decode_frame` checks the length and CRC, returns the raw
+`topic_id` and never looks it up; recovery and index rebuilds use only this, so they step over
+such a record. Turning the frame into a message raises `SchemaError`, so a reader that is older
+than the log fails visibly and doesn't skip records.
 
 ## Segments
 
@@ -121,14 +124,20 @@ The writer starts a new segment when the next record would take the current one 
 
 1. Write the final index entries of the current segment.
 2. `fsync` the segment and its indexes.
-3. Create the next segment, write its header, and `fsync` the directory.
+3. Create the next segment, write its header, and `fsync` the file and the directory.
 
 So only the **last** segment can ever be torn.
+
+A new log is made durable the same way, under every `fsync` policy: the writer flushes segment
+0's header, the session directory, and each parent in which it created a directory. Without
+that, a power cut could remove the whole file, flushed records included.
 
 ## Indexes
 
 Both indexes are sparse: one entry for roughly every 4 KiB of records, plus one for the last
-record when a segment is rolled. `rel` is the offset minus the segment's base offset.
+record when a segment is rolled, unless it already has one. `rel` is the offset minus the
+segment's base offset. From entry to entry `rel` and `position` increase, while `max_ts` may
+repeat.
 
 | File | Entry | Bytes | Used by |
 |---|---|---|---|
@@ -201,6 +210,10 @@ P2.10 measures them and picks the default.
 If `fsync` fails, the writer stops with an error and doesn't retry: after a failed `fsync`,
 Linux may have dropped the unwritten pages, so a second call can report success falsely.
 
+Restarting without a reboot has the same trap. Those pages can still be read from the page
+cache, so the records look fine, but a later `fsync` won't write them. So before appending,
+recovery writes the last segment's kept bytes again, in place, and flushes them.
+
 It also stops if a `write` fails, on a full disk for example. Appending after half a record would
 bury every later record behind a bad one; stopping leaves the half record at the end, where
 recovery cuts it off.
@@ -214,16 +227,19 @@ segment's records.
 flowchart TD
     A["take the lock"] --> B{"any segments?"}
     B -- no --> Z["create segment 0"]
-    B -- yes --> C["check earlier segments' indexes, rebuild bad ones"]
-    C --> H{"last segment has a whole header?"}
-    H -- no --> I["rewrite the header"]
-    H -- yes --> D["decode from position 8"]
+    B -- yes --> C["check earlier segments' indexes, rebuild bad ones in order"]
+    C --> H{"last segment's header?"}
+    H -- "short or all zeros" --> I["write a new header"]
+    H -- "wrong magic or version" --> R["refuse to open, change nothing"]
+    H -- good --> D["decode_frame from position 8"]
     I --> D
     D --> E{"result?"}
     E -- record --> D
-    E -- "end of file" --> G["rebuild the last segment's indexes"]
-    E -- "incomplete or corrupt" --> F["copy the tail to .torn, truncate, fsync"]
-    F --> G
+    E -- "end of file" --> W["write the kept bytes again, fsync"]
+    E -- "incomplete or corrupt" --> F["copy the tail to a .torn file, fsync it"]
+    F --> T["truncate, fsync"]
+    T --> W
+    W --> G["rebuild the last segment's indexes"]
     G --> J["ready to append"]
 ```
 
@@ -237,10 +253,10 @@ sequenceDiagram
     W->>F: record 41 (whole)
     W->>F: record 42 (first half)
     Note over W: power cut
-    N->>F: decode from position 8
+    N->>F: decode_frame from position 8
     F-->>N: records 0 to 41 are fine
     F-->>N: record 42 is incomplete
-    N->>F: save the half record to .torn
+    N->>F: save the half record to a .torn file, fsync
     N->>F: truncate after record 41, fsync
     Note over N: the next append is offset 42
 ```
@@ -248,7 +264,9 @@ sequenceDiagram
 The log can't tell a torn write from damage in the middle of the last segment, and it can't
 find the next record boundary after a bad one. So it truncates at the first bad record. With
 `fsync`, everything before the last flush was safe on disk, so this normally cuts only
-unflushed data. The bytes are kept in `<base>.torn`, and a warning says how many were cut.
+unflushed data. A warning says how many bytes were cut. The copy goes to
+`<base>.<position>.<time>.torn`, so a later recovery can't overwrite it, and both the file and
+the directory are flushed before the truncate.
 
 A bad record in an **earlier** segment is never truncated, because those were flushed before
 the next one was created. Reading it raises `CorruptRecordError` with the file and position.
@@ -257,15 +275,27 @@ An index counts as bad when its size isn't a whole number of entries, its values
 increase, or a position lies outside the segment. An earlier segment's indexes must also end with
 an entry for its last record, which takes only the next segment's base offset to check.
 
-Rebuilt indexes replace the old files with `write_atomic`. The last segment's `max_ts` carries on
-from the previous segment's final time entry.
+Rebuilt indexes replace the old files with `write_atomic`. Every rebuild, of an earlier segment
+or the last, starts its `max_ts` from the previous segment's final time entry, so segments are
+rebuilt in ascending order. Starting from zero would let `seek` skip records.
 
 ## Readers and tailing
 
 There is one writer, enforced with `flock` on the `lock` file, and any number of readers, in
-the same process or another. Readers take no lock. At the end of the last segment, Incomplete
-means "not written yet": the reader waits and tries again from the same position. `tail()` also
-watches for a segment with a higher base offset. A half-written index entry is ignored.
+the same process or another. Readers take no lock. They check each segment's header, and ignore
+a half-written index entry.
+
+At the end of the last segment, Incomplete means "not written yet": the reader waits and tries
+again from the same position. When a segment with a higher base offset appears, the current one
+may still have records the reader hasn't seen. The writer finished it before creating the next,
+so the reader:
+
+1. reads the current segment to its end once more,
+2. checks that the next offset equals the new segment's base offset,
+3. then moves on.
+
+In any segment but the last, Incomplete or a failed check is damage and raises
+`CorruptRecordError`.
 
 A reader can see a record before it has been flushed. After a power cut such a record may be
 gone, and its offset is used again. That is acceptable here: readers rebuild their state from
@@ -285,12 +315,23 @@ class RawMessage:
     ingest_ts: datetime  # timezone-aware
 
 
+@dataclass(frozen=True)
+class Frame:  # a record whose CRC passed, not yet interpreted
+    topic_id: int
+    payload: bytes
+    event_us: int
+    ingest_us: int
+
+
 def encode(message: RawMessage) -> bytes: ...
-def decode(buffer: bytes, position: int = 0) -> tuple[RawMessage, int]: ...  # next position
+def decode_frame(buffer: bytes, position: int = 0) -> tuple[Frame, int]: ...  # next position
+def to_message(frame: Frame) -> RawMessage: ...
+def decode(buffer: bytes, position: int = 0) -> tuple[RawMessage, int]: ...  # both steps
 ```
 
 `encode` raises `ValueError` for a naive timestamp or an oversized payload, which are caller
-bugs. `decode` raises `IncompleteRecordError`, `CorruptRecordError` or `SchemaError`, all
+bugs. `decode_frame` raises `IncompleteRecordError` or `CorruptRecordError`. `to_message` raises
+`SchemaError` for an unknown topic id or a time that `datetime` can't hold. All three are
 `PitwallError`s.
 
 P2.5 builds the log on top of it:
@@ -335,8 +376,9 @@ topics add little. A sparse index of one entry per 4 KiB is under 1 MB.
 6. **Indexes are never trusted over segments.** They are cheap to rebuild.
 7. **Truncate, but keep the bytes.** An automatic restart matters during a live session, and
    `.torn` allows a look afterwards.
-8. **Retention is per session (P2.7):** delete the whole directory, never while a writer holds
-   its lock.
+8. **Retention is per session (P2.7):** delete the whole directory. Retention takes the writer's
+   `flock` itself and holds it until the delete is done. A writer, once it has the lock, checks
+   that `lock` on disk is still the file it locked, and starts again if not.
 
 ## Open questions
 
@@ -348,7 +390,7 @@ topics add little. A sparse index of one entry per 4 KiB is under 1 MB.
 
 | Step | Part |
 |---|---|
-| P2.2 | `Topic`, `RawMessage`, `encode`, `decode`, the three errors |
+| P2.2 | `Topic`, `RawMessage`, `Frame`, `encode`, `decode_frame`, `decode`, the errors |
 | P2.3 | segment header, writer, reader, rolling |
 | P2.4 | both indexes, `seek` |
 | P2.5 | the `EventLog` calls, concurrent reading |

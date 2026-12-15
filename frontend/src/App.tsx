@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 
+import { ErrorBoundary } from './ErrorBoundary'
+import { errorMessage } from './errorMessage'
 import { Measured } from './perf/Measured'
 import { loadRace, type Race } from './race/load'
 import { RaceView } from './RaceView'
@@ -23,10 +25,6 @@ interface AppProps {
 
 function loadMonza(signal: AbortSignal): Promise<Race> {
   return loadRace(RACE_URL, fetch, undefined, signal)
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 export function App({ load = loadMonza }: AppProps) {
@@ -62,15 +60,19 @@ export function App({ load = loadMonza }: AppProps) {
         <h1>pitwall</h1>
         {state.status === 'loading' && <p role="status">Loading the race...</p>}
         {state.status === 'error' && <p role="alert">Could not load the race: {state.message}</p>}
-        {state.status === 'ready' &&
-          // `pnpm perf` builds in "perf" mode; every other build drops Measured altogether
-          (import.meta.env.MODE === 'perf' ? (
-            <Measured>
+        {state.status === 'ready' && (
+          // inside <main>, so the title and the footer stay if the race can't be drawn
+          <ErrorBoundary>
+            {/* `pnpm perf` builds in "perf" mode; every other build drops Measured altogether */}
+            {import.meta.env.MODE === 'perf' ? (
+              <Measured>
+                <RaceView race={state.race} />
+              </Measured>
+            ) : (
               <RaceView race={state.race} />
-            </Measured>
-          ) : (
-            <RaceView race={state.race} />
-          ))}
+            )}
+          </ErrorBoundary>
+        )}
       </main>
       {/* outside <main>, so it's the page's footer landmark ("contentinfo") for screen readers */}
       <footer>

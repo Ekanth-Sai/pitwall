@@ -13,6 +13,13 @@ phase, patches in between. How a release is made: [docs/design/dev-pipeline.md](
   a length-prefixed, CRC32-checked record and back, and a record that isn't all there is reported
   separately from one that fails its checks.
 
+### Changed
+- If drawing the race throws, the page now shows a message under the title, with the footer
+  intact, instead of going blank (`ErrorBoundary`).
+- Coverage gates, Python and frontend, are 100%, up from 85%, matching what the code holds.
+- GitHub Actions are pinned to commit SHAs, with the version in a comment, so a moved tag can't
+  change what CI runs.
+
 ## [0.2.0] - 2026-12-14
 
 Phase 1: a static replay of the Monza 2024 race in the browser, live at [pitwall-tan.vercel.app](https://pitwall-tan.vercel.app). Write-up: [docs/phases/phase1.md](https://github.com/Ekanth-Sai/pitwall/blob/v0.2.0/docs/phases/phase1.md).

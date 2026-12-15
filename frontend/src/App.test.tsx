@@ -54,6 +54,7 @@ function deferred<T>() {
 const never = () => new Promise<Race>(() => undefined)
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -179,5 +180,18 @@ describe('App', () => {
     render(<App />)
     expect(await screen.findByRole('alert')).toHaveTextContent('HTTP 404')
     expect(fetchMock).toHaveBeenCalledWith(RACE_URL, expect.anything())
+  })
+
+  it('keeps the title and footer when the race cannot be drawn', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const broken = makeRace('Monza', [])
+    const load = () =>
+      Promise.resolve({ ...broken, track: { ...broken.track, bounds: [0, 0, 0, 0] as const } })
+
+    render(<App load={load} />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('empty bounds')
+    expect(screen.getByRole('heading', { name: 'pitwall' })).toBeInTheDocument()
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('unofficial')
   })
 })

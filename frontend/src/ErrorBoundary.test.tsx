@@ -36,7 +36,7 @@ describe('ErrorBoundary', () => {
     )
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Something went wrong showing the race: empty bounds. Reload the page to try again.',
+      'Something went wrong showing the race (empty bounds). Reload the page to try again.',
     )
   })
 
@@ -47,6 +47,6 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>,
     )
 
-    expect(screen.getByRole('alert')).toHaveTextContent('showing the race: no track.')
+    expect(screen.getByRole('alert')).toHaveTextContent('showing the race (no track).')
   })
 })

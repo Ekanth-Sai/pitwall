@@ -29,7 +29,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     }
     return (
       <p role="alert">
-        Something went wrong showing the race: {this.state.message}. Reload the page to try again.
+        Something went wrong showing the race ({this.state.message}). Reload the page to try again.
       </p>
     )
   }

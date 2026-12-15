@@ -14,8 +14,9 @@ phase, patches in between. How a release is made: [docs/design/dev-pipeline.md](
   separately from one that fails its checks.
 
 ### Changed
-- If drawing the race throws, the page now shows a message under the title, with the footer
-  intact, instead of going blank (`ErrorBoundary`).
+- If rendering the race throws, the page now shows a message under the title, with the footer
+  intact, instead of going blank (`ErrorBoundary`). Errors thrown inside the animation frame loop
+  aren't covered yet.
 - Coverage gates, Python and frontend, are 100%, up from 85%, matching what the code holds.
 - GitHub Actions are pinned to commit SHAs, with the version in a comment, so a moved tag can't
   change what CI runs.

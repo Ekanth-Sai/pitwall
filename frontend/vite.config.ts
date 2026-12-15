@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => ({
       include: ['src/**/*.{ts,tsx}'],
       // main.tsx only mounts App into index.html; tests render App directly
       exclude: ['src/main.tsx', 'src/test/**', 'src/**/*.test.{ts,tsx}'],
-      thresholds: { lines: 85, functions: 85, branches: 85, statements: 85 },
+      thresholds: { lines: 100, functions: 100, branches: 100, statements: 100 },
     },
   },
 }))

@@ -50,10 +50,13 @@ See what applies to `main` with `gh api repos/Ekanth-Sai/pitwall/rules/branches/
 
 | Job | Steps |
 |---|---|
-| `python` | `uv sync --locked`, ruff format and check, mypy strict, pytest with the 85% coverage gate |
+| `python` | `uv sync --locked`, ruff format and check, mypy strict, pytest with the 100% coverage gate |
 | `audit` | `pip-audit` over the locked Python dependencies |
-| `frontend` (P1.2) | pnpm from `packageManager`, Node from `.nvmrc`, `pnpm install --frozen-lockfile`, `pnpm check` (Prettier, ESLint, `tsc`, Vitest with the 85% gate), `pnpm build`, `pnpm audit --prod` |
+| `frontend` (P1.2) | pnpm from `packageManager`, Node from `.nvmrc`, `pnpm install --frozen-lockfile`, `pnpm check` (Prettier, ESLint, `tsc`, Vitest with the 100% gate), `pnpm build`, `pnpm audit --prod` |
 | `deploy` (P1.9) | Only after the three jobs above pass. Vercel CLI 67.0.0 (pinned): `vercel pull`, `vercel build`, `vercel deploy --prebuilt`. A push to `main` goes to production; a pull request from this repo gets a preview, its URL in the job summary and on the PR's environment. Skipped for forks and the Monday run |
+
+**Actions are pinned to a commit SHA,** with the version in a comment. A tag like `v7` can be
+moved to different code; a commit can't. Dependabot updates the SHA and the comment together.
 
 ```mermaid
 flowchart LR

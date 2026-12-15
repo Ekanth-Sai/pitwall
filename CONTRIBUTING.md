@@ -32,7 +32,7 @@ merged when they pass.
 ## What a change needs
 
 - **Tests**, for what should happen and for what should fail: bad input, timeouts, empty data.
-  Coverage stays where it is (100% in `frontend/` today); CI fails below 85%.
+  Coverage stays where it is (100% today); CI fails below 100%.
 - **Strict types**: mypy strict and TypeScript strict pass, with no `any`. A `# type: ignore` is
   only for a test that passes a wrong type on purpose, and names its error code
   (`# type: ignore[arg-type]`).

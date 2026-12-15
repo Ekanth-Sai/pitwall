@@ -3,7 +3,7 @@
 The browser app: React + TypeScript, built with Vite, in `frontend/`. P1.2 set up the tooling and
 the gates. P1.3 onwards fill it: the track, the dots, the clock and the controls. It gets the same
 standards as the Python code: strict types, a linter that uses those types, a formatter, tests
-with an 85% coverage gate, and a CI job.
+with a 100% coverage gate, and a CI job.
 
 ## Stack
 
@@ -92,7 +92,7 @@ Run from `frontend/` as `pnpm <script>`, or from the repo root through the Makef
 flowchart LR
     A["prettier --check"] --> B["eslint<br/>no warnings allowed"]
     B --> C["tsc -b<br/>strict types"]
-    C --> D["vitest run --coverage<br/>85% gate"]
+    C --> D["vitest run --coverage<br/>100% gate"]
 ```
 
 Every gate was checked to fail on purpose with a planted file:

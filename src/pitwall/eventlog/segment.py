@@ -1,7 +1,8 @@
 """A segment file's header and name. The layout is described in docs/design/event-log.md"""
 
 import re
-from typing import Final
+from pathlib import Path
+from typing import Final, Self
 
 from pitwall.errors import IncompleteRecordError, SegmentFormatError
 
@@ -45,3 +46,51 @@ def base_offset(name: str) -> int | None:
         return None
     value = int(name[:20])
     return value if value <= MAX_OFFSET else None
+
+
+class SegmentWriter:
+    """Creates one segment file and appends encoded records to it.
+
+    Each append is flushed to the operating system, so another process can read it at once.
+    It isn't flushed to disk: when to do that is a durability policy, which comes later.
+    If a write fails, the file may end in half a record. Discard the writer: recovery cuts it.
+    """
+
+    def __init__(self, directory: Path, base_offset: int) -> None:
+        # "x" refuses to touch a segment that exists, so a writer can't overwrite records
+        self._file = (directory / segment_name(base_offset)).open("xb")
+        self._file.write(HEADER)
+        self._file.flush()
+        self._size = HEADER_SIZE
+
+    @property
+    def path(self) -> Path:
+        return Path(self._file.name)
+
+    @property
+    def size(self) -> int:
+        """Bytes in the segment so far, which is also where the next record will start"""
+        return self._size
+
+    @property
+    def closed(self) -> bool:
+        return self._file.closed
+
+    def append(self, record: bytes) -> int:
+        """Add an encoded record and return its position in the segment"""
+        if self._file.closed:
+            raise ValueError("the segment writer is closed")
+        position = self._size
+        self._file.write(record)
+        self._file.flush()
+        self._size += len(record)
+        return position
+
+    def close(self) -> None:
+        self._file.close()
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()

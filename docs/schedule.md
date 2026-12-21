@@ -177,7 +177,7 @@ Planned is the sum of the sprint's estimates. Actual is filled in at the Monday 
 | W4 (Nov 23–29) | 7 h (9 h with stretch) | 7.2 h (logged) | P1.5 (#189), closing #20; P1.6 (#194), closing #21 and its sub-issues | goal met by Nov 24; stretch not started; review held a day late (Nov 30) |
 | W5 (Nov 30 – Dec 6) | 8 h (11 h with stretch) | 5.4 h (logged) | P1.7 (#203), closing #22 and #198; P1.8 (#208), closing #23 and #204 | goal met on Dec 1; stretch not started; P1.11, P1.9, P1.10 and P1.R pulled in on Dec 3 but not started; review held a day late (Dec 7) |
 | W6 (Dec 7–13) | 8.5 h | 5.6 h (counted: 5 h 33 min) | P1.11 (#218); P1.9 (#219), the demo is live; P1.10 (#220); P1.R (#221), v0.2.0 tagged Dec 14; the Dependabot queue (#211, #213, #216, #217) | write-up and release finished a day after their Dec 13 date; one lump of time, not per session; review held Mon Dec 14 |
-| W7 (Dec 14–20) | 4 h (10 h with stretch) | | | goal P2.1 (#37) event log design; stretch P2.2 (#38) record encode/decode + CRC32 |
+| W7 (Dec 14–20) | 4 h (10 h with stretch) | 4.2 h (logged: 250 min) | P2.1 (#223), P2.2 (#228); P2.3a and P2.3b committed, P2.3c drafted; hardening PR #231 (untimed) | goal and stretch both met on Dec 14; the rest of the week went to P2.3 (due Dec 27); review held Mon Dec 21 |
 
 ### Retros
 
@@ -294,3 +294,18 @@ Planned is the sum of the sprint's estimates. Actual is filled in at the Monday 
 - **Re-forecast:** none (see W6 above). The next check is the Phase 2 review in W14 (Feb 7).
 - **Review day:** confirmed as Monday, the week's first session, from this review on.
 - **Next:** P2.1 (event log design) in W7; W8 to W9 are half-weeks (Dec 21 to Jan 3).
+
+**W7** (Dec 21, a Monday)
+- **Keep:** drafting in scratch and mutation-testing before handing over. For `SegmentWriter` the
+  mutants found a test that passed for the wrong reason: `match="closed"` also matched Python's own
+  "I/O operation on closed file", so deleting the closed-check went unnoticed until the match was
+  tightened.
+- **Stop:** running mutation scripts without a `finally` that restores the file. One crashed
+  mid-run and the next run saved the mutant as the original; every script restores in `finally` now.
+- **Try:** log the untimed work too. The hardening PR (#231) and the phase notes PDFs sit outside
+  the 250 minutes, so W7's number is a floor.
+- **Velocity:** 4.2 h logged against a 4 h goal; the 10 h stretch was met in 2.7 h of it (P2.1 and
+  P2.2 on Dec 14), so the plan was too generous for the Python steps typed with Claude's draft.
+  No re-forecast: the next check is the Phase 2 review in W14 (Feb 7).
+- **Next:** W8 to W9 are half-weeks (Dec 21 to Jan 3): finish P2.3 (2.3c reader, 2.3d rolling, 2.3e
+  docs; due Dec 27), then begin P2.4 (indexes and seek). #230 still needs a sprint.

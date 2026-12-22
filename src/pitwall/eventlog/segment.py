@@ -1,16 +1,21 @@
 """A segment file's header and name. The layout is described in docs/design/event-log.md"""
 
+import os
 import re
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Final, Self
 
-from pitwall.errors import IncompleteRecordError, SegmentFormatError
+from pitwall.errors import CorruptRecordError, IncompleteRecordError, SegmentFormatError
+from pitwall.eventlog.codec import Frame, decode_frame
 
 MAGIC: Final = b"PWLG"
 VERSION: Final = 1
 HEADER: Final = MAGIC + bytes([VERSION, 0, 0, 0])
 HEADER_SIZE: Final = len(HEADER)  # also the position of a segment's first record
 MAX_OFFSET: Final = (1 << 64) - 1  # 20 digits are enough for any offset that fits in 64 bits
+
+CHUNK_SIZE: Final = 1 << 16  # bytes read from the file at a time
 
 _NAME = re.compile(r"[0-9]{20}\.seg")  # ASCII digits only: str.isdigit() accepts others
 
@@ -94,3 +99,70 @@ class SegmentWriter:
 
     def __exit__(self, *exc_info: object) -> None:
         self.close()
+
+
+class SegmentReader:
+    """Reads the records of one segment file, one at a time.
+
+    Memory use is one chunk plus one record, however large the segment is. Records come out as
+    frames, not messages, so a record with a topic this version doesn't know is still returned.
+    Each call to read() opens the file again, so several can run at once, even while a writer
+    is still adding records.
+    """
+
+    def __init__(self, path: Path, chunk_size: int = CHUNK_SIZE) -> None:
+        if chunk_size < 1:
+            raise ValueError(f"chunk size must be at least 1, got {chunk_size}")
+        offset = base_offset(path.name)
+        if offset is None:
+            raise ValueError(f"not a segment file name: {path.name}")
+        self._path = path
+        self._base_offset = offset
+        self._chunk_size = chunk_size
+
+    @property
+    def path(self) -> Path:
+        return self._path
+
+    @property
+    def base_offset(self) -> int:
+        """The offset of the segment's first record, from its file name"""
+        return self._base_offset
+
+    def read(self, start: int = HEADER_SIZE) -> Iterator[tuple[int, Frame]]:
+        """Yield (position, frame) for each record from start, which must be where one begins.
+
+        Nothing happens until the first item is asked for, and the errors come then too.
+        Reaching the end exactly after a whole record is a normal end. If the end comes in the
+        middle of a record the error is IncompleteRecordError: a torn tail, or in a live
+        segment a record the writer hasn't finished. A bad length or checksum is
+        CorruptRecordError. Both name the position. A bad header is SegmentFormatError, or
+        IncompleteRecordError when it was never fully written.
+        """
+        if start < HEADER_SIZE:
+            raise ValueError(f"position {start} is inside the header, which is {HEADER_SIZE} bytes")
+        with self._path.open("rb") as file:
+            check_header(file.read(HEADER_SIZE))
+            size = os.fstat(file.fileno()).st_size
+            if start > size:
+                raise ValueError(f"position {start} is past the end of {self._path.name} ({size})")
+            file.seek(start)
+            buffer, cursor, position = b"", 0, start
+            while True:
+                try:
+                    frame, end = decode_frame(buffer, cursor)
+                except IncompleteRecordError as error:
+                    more = file.read(self._chunk_size)
+                    if more:
+                        buffer, cursor = buffer[cursor:] + more, 0
+                        continue
+                    if cursor == len(buffer):
+                        return
+                    detail = f"record at position {position} of {self._path.name} isn't all there"
+                    raise IncompleteRecordError(detail) from error
+                except CorruptRecordError as error:
+                    detail = f"damaged record at position {position} of {self._path.name}"
+                    raise CorruptRecordError(detail) from error
+                yield position, frame
+                position += end - cursor
+                cursor = end

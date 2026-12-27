@@ -134,6 +134,11 @@ The writer starts a new segment when the next record would take the current one 
 
 So only the **last** segment can ever be torn.
 
+Reading across segments follows from that. The reader starts in the segment whose base offset is
+the last one at or below the offset it was asked for, and checks that each segment starts at the
+offset after the previous one's last record. An offset before the oldest segment (retention may
+have removed it) is an `InvalidQueryError`; one past the end returns nothing.
+
 A new log is made durable the same way, under every `fsync` policy: the writer flushes segment
 0's header, the session directory, and each parent in which it created a directory. Without
 that, a power cut could remove the whole file, flushed records included.

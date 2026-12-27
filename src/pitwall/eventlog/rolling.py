@@ -14,7 +14,11 @@ MAX_SEGMENT_BYTES: Final = 1 << 32  # a record's position in its segment is a u3
 
 def list_segments(directory: Path) -> list[Path]:
     """The segment files in directory, oldest first. Other files are ignored"""
-    segments = [path for path in directory.iterdir() if base_offset(path.name) is not None]
+    segments = [
+        path
+        for path in directory.iterdir()
+        if base_offset(path.name) is not None and path.is_file()
+    ]
     return sorted(segments, key=lambda path: path.name)  # names are fixed-width, so this is numeric
 
 
@@ -25,6 +29,10 @@ class RollingWriter:
     holds at least one record, so a record bigger than segment_bytes gets a segment to itself.
     Offsets count records: the first record has offset first_offset, and a segment is named
     after the offset of its first record. The directory must already exist.
+
+    Rolling doesn't flush to disk yet (P2.6), so until then a power cut can leave an earlier
+    segment torn, and read_log reports that as corruption. If an append fails, the writer
+    refuses every later one: discard it.
     """
 
     def __init__(
@@ -56,9 +64,16 @@ class RollingWriter:
         return self._segment.closed
 
     def append(self, record: bytes) -> int:
-        """Add an encoded record, rolling first if it won't fit, and return its offset"""
+        """Add an encoded record, rolling first if it won't fit, and return its offset.
+
+        Each call is one offset, so record must be exactly one record from codec.encode.
+        The writer doesn't check: EventLog, its only caller, always encodes.
+        """
+        # both checks come before a roll, which would make a file and leave the half record
         if self._segment.closed:
-            raise ValueError("the log writer is closed")  # before a roll can create a file
+            raise ValueError("the log writer is closed")
+        if self._segment.failed:
+            raise ValueError("the log writer failed earlier: discard it")
         holds_a_record = self._next_offset > self._base
         if holds_a_record and self._segment.size + len(record) > self._segment_bytes:
             self._roll()
@@ -69,9 +84,10 @@ class RollingWriter:
 
     def _roll(self) -> None:
         # indexes and fsync join this step later: the design's order is in event-log.md
+        following = SegmentWriter(self._directory, self._next_offset)  # may fail: keep this one
         self._segment.close()
         self._base = self._next_offset
-        self._segment = SegmentWriter(self._directory, self._base)
+        self._segment = following
 
     def close(self) -> None:
         self._segment.close()
@@ -92,7 +108,8 @@ def read_log(directory: Path, start: int = 0) -> Iterator[tuple[int, Frame]]:
     Only the last segment can be torn, so there an unfinished record raises
     IncompleteRecordError: a torn tail, or a record the writer hasn't finished. In an earlier
     segment it is damage, and so is a segment that doesn't start at the offset after the
-    previous one's last record: CorruptRecordError either way.
+    previous one's last record: CorruptRecordError either way. Segments before the one that
+    holds start aren't read, so they aren't checked.
     """
     readers = [SegmentReader(path) for path in list_segments(directory)]
     if not readers:

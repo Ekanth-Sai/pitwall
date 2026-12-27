@@ -1,5 +1,7 @@
+import errno
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import IO
 
 import pytest
 
@@ -19,6 +21,33 @@ NOW = datetime(2024, 9, 1, 13, 0, tzinfo=UTC)
 
 def record(payload: bytes) -> bytes:
     return encode(RawMessage(Topic.LOCATION, payload, NOW, NOW))
+
+
+class Flaky:
+    """Passes everything to a real file, except that a write or close can be made to fail.
+
+    A failing write puts half of the bytes in the file first, like a disk that fills up.
+    """
+
+    def __init__(self, real: IO[bytes]) -> None:
+        self.real = real
+        self.error: BaseException | None = None
+        self.close_error: OSError | None = None
+
+    def write(self, data: bytes) -> int:
+        if self.error is not None:
+            self.real.write(data[: len(data) // 2])
+            self.real.flush()
+            raise self.error
+        return self.real.write(data)
+
+    def close(self) -> None:
+        self.real.close()
+        if self.close_error is not None:
+            raise self.close_error
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self.real, name)
 
 
 def payload(n: int) -> bytes:
@@ -131,12 +160,18 @@ def test_append_after_close_raises_and_makes_no_new_segment(tmp_path: Path) -> N
     assert bases(tmp_path) == [0]
 
 
-def test_rolling_into_a_segment_that_exists_is_refused(tmp_path: Path) -> None:
-    (tmp_path / segment_name(1)).write_bytes(b"")
+def test_rolling_into_a_segment_that_exists_is_refused_and_can_be_retried(tmp_path: Path) -> None:
+    blocker = tmp_path / segment_name(1)
+    blocker.write_bytes(b"")
     with RollingWriter(tmp_path, 0, limit_for(1)) as writer:
         writer.append(record(payload(0)))
         with pytest.raises(FileExistsError):
             writer.append(record(payload(1)))
+        assert not writer.closed  # the segment it was in is still open
+        assert writer.path == tmp_path / segment_name(0)
+        blocker.unlink()
+        assert writer.append(record(payload(1))) == 1
+    assert read(tmp_path) == [(0, payload(0)), (1, payload(1))]
 
 
 def test_the_segments_of_a_log_are_listed_oldest_first_and_nothing_else(tmp_path: Path) -> None:
@@ -144,6 +179,7 @@ def test_the_segments_of_a_log_are_listed_oldest_first_and_nothing_else(tmp_path
         (tmp_path / segment_name(base)).write_bytes(b"")
     for other in ("notes.txt", "00000000000000000005.idx", "lock"):
         (tmp_path / other).write_bytes(b"")
+    (tmp_path / segment_name(7)).mkdir()  # named like a segment, but a directory
     assert [path.name for path in list_segments(tmp_path)] == [
         segment_name(5),
         segment_name(30),
@@ -295,3 +331,20 @@ def test_reading_from_a_later_offset_never_opens_the_earlier_segments(tmp_path: 
     data[-1] ^= 0xFF  # damage that only a reader of this segment would notice
     earlier.write_bytes(data)
     assert read(tmp_path, 3) == [(n, payload(n)) for n in range(3, 6)]
+
+
+def test_after_a_failed_append_the_log_writer_refuses_more_and_does_not_roll(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with RollingWriter(tmp_path, 0, limit_for(2)) as writer:
+        writer.append(record(payload(0)))
+        flaky = Flaky(writer._segment._file)
+        monkeypatch.setattr(writer._segment, "_file", flaky)
+        flaky.error = OSError(errno.ENOSPC, "No space left on device")
+        with pytest.raises(OSError, match="No space left"):
+            writer.append(record(payload(1)))
+        flaky.error = None
+        assert writer.next_offset == 1  # the failed record has no offset
+        with pytest.raises(ValueError, match="the log writer failed earlier"):
+            writer.append(record(b"x" * 100))  # too big for what is left, so it would roll
+    assert bases(tmp_path) == [0]

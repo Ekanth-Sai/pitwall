@@ -3,6 +3,7 @@
 import os
 import re
 from collections.abc import Iterator
+from contextlib import suppress
 from pathlib import Path
 from typing import Final, Self
 
@@ -23,12 +24,13 @@ _NAME = re.compile(r"[0-9]{20}\.seg")  # ASCII digits only: str.isdigit() accept
 def check_header(data: bytes) -> None:
     """Return if data starts with this version's header, and raise if it doesn't.
 
-    A header that is short, or all zeros, is a write that never finished: IncompleteRecordError,
-    and recovery can write it again. Any other difference means the file isn't ours, or isn't
-    a version we read: SegmentFormatError.
+    A header that is all zeros, or only the start of ours, is a write that never finished:
+    IncompleteRecordError, and recovery can write it again. Any other difference, including a
+    short file that doesn't start like ours, means the file isn't ours, or isn't a version we
+    read: SegmentFormatError.
     """
     head = data[:HEADER_SIZE]
-    if len(head) < HEADER_SIZE or not any(head):
+    if not any(head) or (len(head) < HEADER_SIZE and HEADER.startswith(head)):
         raise IncompleteRecordError(f"segment header is not all there: {head!r}")
     if head[:4] != MAGIC:
         raise SegmentFormatError(f"not a pitwall segment: starts with {head[:4]!r}")
@@ -58,14 +60,24 @@ class SegmentWriter:
 
     Each append is flushed to the operating system, so another process can read it at once.
     It isn't flushed to disk: when to do that is a durability policy, which comes later.
-    If a write fails, the file may end in half a record. Discard the writer: recovery cuts it.
+    If a write fails, the file may end in half a record, so the writer refuses every later
+    append. Discard it: recovery cuts the half record. If the header can't be written, the
+    file is removed and the error is raised.
     """
 
     def __init__(self, directory: Path, base_offset: int) -> None:
+        path = directory / segment_name(base_offset)
         # "x" refuses to touch a segment that exists, so a writer can't overwrite records
-        self._file = (directory / segment_name(base_offset)).open("xb")
-        self._file.write(HEADER)
-        self._file.flush()
+        self._file = path.open("xb")
+        self._failed = False
+        try:
+            self._file.write(HEADER)
+            self._file.flush()
+        except BaseException:
+            with suppress(OSError):
+                self._file.close()
+            path.unlink(missing_ok=True)
+            raise
         self._size = HEADER_SIZE
 
     @property
@@ -81,13 +93,24 @@ class SegmentWriter:
     def closed(self) -> bool:
         return self._file.closed
 
+    @property
+    def failed(self) -> bool:
+        """True after an append failed: the file may end in half a record"""
+        return self._failed
+
     def append(self, record: bytes) -> int:
         """Add an encoded record and return its position in the segment"""
         if self._file.closed:
             raise ValueError("the segment writer is closed")
+        if self._failed:
+            raise ValueError("the segment writer failed earlier: discard it")
         position = self._size
-        self._file.write(record)
-        self._file.flush()
+        try:
+            self._file.write(record)
+            self._file.flush()
+        except BaseException:
+            self._failed = True
+            raise
         self._size += len(record)
         return position
 

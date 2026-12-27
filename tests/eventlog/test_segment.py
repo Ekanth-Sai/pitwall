@@ -37,6 +37,12 @@ def test_a_zero_filled_header_is_incomplete(size: int) -> None:
         check_header(bytes(size))
 
 
+@pytest.mark.parametrize("data", [b"x", b"foo", b"PWLX", b"PWLG\x02", b"\x00\x00PWLG"])
+def test_a_short_file_that_doesnt_start_like_ours_is_refused(data: bytes) -> None:
+    with pytest.raises(SegmentFormatError):
+        check_header(data)
+
+
 def test_a_wrong_magic_is_refused() -> None:
     with pytest.raises(SegmentFormatError, match="not a pitwall segment"):
         check_header(b"PWLX" + HEADER[4:])

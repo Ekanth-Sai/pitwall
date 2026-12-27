@@ -16,7 +16,8 @@ phase, patches in between. How a release is made: [docs/design/dev-pipeline.md](
   `SegmentReader` for one file, `RollingWriter` that starts a new file when the next record would
   pass `segment_bytes`, and `read_log` to read a whole log in offset order. A torn record is only
   allowed in the last segment; in an earlier one, or if a segment starts at the wrong offset,
-  reading raises `CorruptRecordError`.
+  reading raises `CorruptRecordError`. Nothing is flushed to disk yet (P2.6), so until then a
+  power cut can leave an earlier segment torn.
 
 ### Changed
 - If rendering the race throws, the page now shows a message under the title, with the footer

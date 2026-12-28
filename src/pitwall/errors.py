@@ -29,3 +29,7 @@ class IncompleteRecordError(PitwallError):
 
 class CorruptRecordError(PitwallError):
     """A record's length or checksum is wrong"""
+
+
+class SegmentFormatError(PitwallError):
+    """A segment file's header says it isn't one of ours, or isn't a version we can read"""

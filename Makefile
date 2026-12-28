@@ -18,7 +18,10 @@ check: lint typecheck test
 
 audit:
 	uv export --format requirements-txt --all-groups --no-emit-project -q -o .audit-requirements.txt
-	uv run pip-audit --strict --disable-pip -r .audit-requirements.txt
+	# CVE-2026-137940: Pillow ImageMath crash, no fixed release yet (13.0.0 is the newest).
+	# pitwall never calls ImageMath; Pillow only comes in through matplotlib. Remove the ignore
+	# once a patched Pillow is out (GHSA-rr9w-vmjp-9cg9)
+	uv run pip-audit --strict --disable-pip --ignore-vuln CVE-2026-137940 -r .audit-requirements.txt
 
 figures:
 	uv run python scripts/figures/track.py
